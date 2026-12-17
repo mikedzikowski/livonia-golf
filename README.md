@@ -1,5 +1,7 @@
 # Livonia Golf
 
+Courses: Fox Creek, Whispering Willows and Idyl Wyld (Livonia, MI), plus The Dream and The Nightmare (West Branch, MI).
+
 Static site: no build step. Serve this folder as-is.
 
 - `index.html`, `game.js`, `three.min.js`: the game
