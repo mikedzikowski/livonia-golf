@@ -214,6 +214,32 @@ function mergeMesh(parts){let n=0;const gs=parts.map(p=>{const g=p.geo.index?p.g
  gs.forEach((g,i)=>{const k=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);c.setHex(parts[i].color);for(let q=0;q<k;q++){col[(o+q)*3]=c.r;col[(o+q)*3+1]=c.g;col[(o+q)*3+2]=c.b;}o+=k;g.dispose();});
  const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(pos,3));ge.setAttribute('normal',new THREE.BufferAttribute(nor,3));ge.setAttribute('color',new THREE.BufferAttribute(col,3));const m=new THREE.Mesh(ge,new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=true;m.frustumCulled=false;return m;}
 let courseGrp=null;
+// Coach's Corner as seen from the course: the bar wing, the rest of the clubhouse, chimney, wrap-around patio with fence and umbrellas.
+// Built in metres to match the walk-around bar, then scaled to yards and set on the real clubhouse footprint.
+function mkClubhouse(y0){
+ const P=[],N=[],C=[],col=new THREE.Color(),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),nm=new THREE.Matrix3();
+ const put=(geo,c,x,y,z,sx,sy,sz,ry)=>{const g=geo.index?geo.toNonIndexed():geo;q.setFromAxisAngle(v.set(0,1,0),ry||0);m4.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sx,sy,sz));nm.getNormalMatrix(m4);col.setHex(c);const p=g.attributes.position,n=g.attributes.normal,a=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){a.fromBufferAttribute(p,i).applyMatrix4(m4);P.push(a.x,a.y,a.z);a.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N.push(a.x,a.y,a.z);C.push(col.r,col.g,col.b);}};
+ const ub=new THREE.BoxGeometry(1,1,1),cone=new THREE.ConeGeometry(1,1,8),cyl=new THREE.CylinderGeometry(1,1,1,6),B=(c,w,h,d,x,y,z,ry)=>put(ub,c,x,y,z,w,h,d,ry);
+ const BR=0x9a5a44,RF=0x3a3a3c,TR=0xe9e4d6,GL=0xbcd3df,PV=0xa7a399,IR=0x16181a,UM=0x1f4fa3;
+ B(BR,14.4,3.6,20.4,0,1.8,0);B(RF,15.6,.3,21.6,0,3.75,0);B(RF,11,.5,17,0,4.1,0);          // bar wing
+ B(BR,23.6,4.4,19,20,2.2,-.5);B(RF,24.8,.3,20.2,20,4.55,-.5);B(RF,18,.6,14,20,4.95,-.5);  // rest of the clubhouse
+ B(BR,1.5,6.2,1.3,0,3.1,-10.85);B(0x1d4a33,1.2,.55,.06,0,3.7,-11.53);                      // chimney and its sign
+ for(let z=-7.2;z<=8.9;z+=1.6){B(TR,.08,1.9,1.45,-7.24,1.35,z);B(GL,.1,1.7,1.25,-7.26,1.35,z);}   // west windows
+ for(const x of [-5.6,-4,-2.4,2.4,5.6]){B(TR,1.45,1.9,.08,x,1.35,-10.24);B(GL,1.25,1.7,.1,x,1.35,-10.26);}
+ B(0x2a2f33,.1,2.2,1.3,-7.26,1.1,-8.8);B(0x2a2f33,1.3,2.2,.1,4,1.1,-10.26);B(0x2a2f33,2.4,2.3,.1,-2.5,1.15,10.26);   // doors
+ B(0x1d4a33,.08,.7,5.4,-7.28,2.85,-3.5);B(0x1d4a33,5.2,.8,.08,3,3.0,10.28);                // signs
+ B(PV,11.8,.08,17,-13.1,.04,-8.5);B(PV,15.2,.08,6.8,.4,.04,-13.6);B(PV,16.2,.08,4.3,.1,.04,12.35);   // patio and front walk
+ const fence=(x1,z1,x2,z2)=>{const l=Math.hypot(x2-x1,z2-z1),ry=Math.atan2(x2-x1,z2-z1);for(const y of [.35,1.15])B(IR,.05,.05,l,(x1+x2)/2,y,(z1+z2)/2,ry);const n=Math.round(l/1.1);for(let i=0;i<=n;i++)B(IR,.05,1.25,.05,x1+(x2-x1)*i/n,.62,z1+(z2-z1)*i/n);};
+ fence(-19,-17,-19,0);fence(-19,0,-7.2,0);fence(-19,-17,8,-17);fence(8,-17,8,-10.2);
+ for(const [x,z] of [[-10.5,-5.5],[-14.5,-3],[-15.5,-8.5],[-11,-13.5],[-16,-14],[-4,-14],[1.2,-13.2],[5.6,-14.5]]){B(IR,1.1,.06,1.1,x,.74,z,.5);put(cyl,IR,x,1.25,z,.035,2.5,.035);put(cone,UM,x,2.62,z,1.5,.6,1.5);for(const a of [0,1.57,3.14,4.71])B(IR,.42,.46,.42,x+Math.cos(a)*.95,.23,z+Math.sin(a)*.95);}
+ for(const [x,z] of [[-18.5,-16.5],[-18.5,-.5],[7.5,-16.5]]){B(0x5a3d22,.9,.5,.9,x,.25,z);B(0xc0261e,.6,.2,.6,x,.6,z);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(N),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(C),3));
+ const o=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));o.castShadow=true;o.receiveShadow=true;const G=new THREE.Group();G.add(o);
+ const lab=(txt,w,h,x,y,z,ry,bg,fg)=>{const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);const k=c.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,c.width,c.height);k.fillStyle=fg;k.font='700 '+Math.round(c.height*.52)+'px "Barlow Condensed","Arial Narrow",sans-serif';k.textAlign='center';k.textBaseline='middle';k.fillText(txt,256,c.height/2+2,490);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t}));p.position.set(x,y,z);p.rotation.y=ry;G.add(p);};
+ lab("COACH'S CORNER",5.2,.62,-7.33,2.85,-3.5,-Math.PI/2,'#1d4a33','#f2c230');lab("COACH'S CORNER",1.15,.5,0,3.7,-11.57,Math.PI,'#1d4a33','#f2c230');lab('FOX CREEK GOLF COURSE',5,.7,3,3.0,10.33,0,'#1d4a33','#f2c230');
+ G.scale.setScalar(1.0936);G.position.set(258,y0+.05,87);return G;
+}
 function buildCourse(){
  // everything seen from every hole: whole-course ground, all houses and buildings, water, poles, out-of-bounds stakes, the other pins
  const geo=GEO[COURSE.id];if(courseGrp&&courseGrp.cid===COURSE.id)return;if(courseGrp)dispose(courseGrp);
@@ -249,7 +275,7 @@ function buildCourse(){
    for(let q=-3;q<=3;q++)slab(.05,1,.05,mx+e.dx*q*w/7+e.nx*d,y+1.45,mz+e.dz*q*w/7+e.nz*d,e.dx,e.dz,e.nx,e.nz,dk);
    slab(1.2,.9,1.2,mx+e.nx*(d+.6),y+.45,mz+e.nz*(d+.6),e.dx,e.dz,e.nx,e.nz,dk);}
  };
- for(const hs of geo.house)bldg(hs.P,hs.k);for(const B of geo.bld)bldg(B,'club');
+ for(const hs of geo.house)bldg(hs.P,hs.k);const isCH=B=>COURSE.id==='fox-creek'&&Math.abs((B.x0+B.x1)/2-272)<30&&Math.abs((B.z0+B.z1)/2-87)<30;for(const B of geo.bld)if(!isCH(B))bldg(B,'club');if(COURSE.id==='fox-creek')G.add(mkClubhouse(gH(258,87)));
  if(parts.length)G.add(mergeMesh(parts));
  const L=c=>new THREE.MeshLambertMaterial({color:c}),ib=(g,mat,list,fn)=>{if(!list.length)return;const im=new THREE.InstancedMesh(g,mat,list.length);list.forEach((v,n)=>{fn(v);im.setMatrixAt(n,m4);});im.castShadow=true;im.frustumCulled=false;G.add(im);};
  ib(new THREE.CylinderGeometry(.14,.18,11,7),L(0x5a4634),geo.pole,v=>m4.makeTranslation(v[0],gH(v[0],v[1])+5.5,v[1]));
@@ -799,5 +825,5 @@ renderHome();initDb();loadUI();
 // On a normal web host there is no shared database: load the course landmarks shipped with the site and read live weather directly.
 fetch('landmarks.json').then(r=>r.ok?r.json():[]).then(L=>{let ch=false;for(const m of L)if(m&&m.id&&!store.landmarks.some(q=>q.id===m.id)){store.landmarks.push(m);ch=true;}if(ch)save();}).catch(()=>{});
 for(const k_ in AREAS){fetch('https://api.open-meteo.com/v1/forecast?latitude='+AREAS[k_][0]+'&longitude='+AREAS[k_][1]+'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph').then(r=>r.json()).then(d=>{const c=d&&d.current;if(!c||typeof c.temperature_2m!=='number')return;const k=c.weather_code,cond=k<=1?'clear':k<=3||k===45||k===48?'overcast':(k>=71&&k<=77)||k===85||k===86?'snow':'rain';WXA[k_]={t:Date.now(),temp:c.temperature_2m,wind:Math.round(c.wind_speed_10m),dir:c.wind_direction_10m,cond};renderHome();}).catch(()=>{});}
-window.__golf={launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
+window.__golf={set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
 })();
