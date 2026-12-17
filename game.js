@@ -140,7 +140,7 @@ function renderHome(){
  for(const g of store.golfers){const row=elx('div','golfer'+(g.id===store.active?' on':''));const b=elx('button','pick');b.type='button';const dot=elx('span','dot');dot.style.background=COLORS.includes(g.color)?g.color:COLORS[0];b.append(dot,elx('span','nm',g.name));const n=store.rounds.filter(r=>r.golferId===g.id).length;b.append(elx('span','sub',n?n+(n>1?' rounds':' round'):'No rounds'));b.onclick=()=>{store.active=g.id;save();renderHome();};const rm=elx('button','rm','×');rm.type='button';rm.setAttribute('aria-label','Remove '+g.name);rm.onclick=()=>{store.golfers=store.golfers.filter(x=>x.id!==g.id);if(db)db.doc('golfers/'+g.id).delete().catch(()=>{});save();renderHome();};row.append(b,rm);box.append(row);}
  $('noGolfers').style.display=store.golfers.length?'none':'';
  document.querySelectorAll('#wx button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===(store.wx||'live')));resolveWx();$('wxNote').textContent=(store.wx||'live')==='live'?(lw()&&Date.now()-lw().t<6*3600e3?((COURSE.wn||'Livonia')+' now: ')+WX.label+', wind '+Math.round(WX.wind)+' mph. Updated '+new Date(lw().t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':'No live report for '+(COURSE.wn||'Livonia')+' in the last 6 hours, so rounds use fair weather.'):'Rounds use '+WX.label+', wind about '+WX.wind+' mph.';
- document.querySelectorAll('#fly button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.f==='1')===!!store.autoFly));
+ document.querySelectorAll('#fly button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.f==='1')===(store.autoFly!==false)));
  document.querySelectorAll('#tee button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.t===(store.tee||'g'));b.textContent=teeName(COURSE,b.dataset.t);});
  document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===(store.diff||'std')));$('diffNote').textContent={easy:'Wide sweet spot, slower marker, no fat or thin shots.',std:'The original swing. Shaping the ball narrows the sweet spot a little; a full miss costs distance.',tour:'Narrower sweet spot with long clubs and bad lies, faster marker, fat and thin shots on big misses.'}[store.diff||'std'];
  document.querySelectorAll('#gfx button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===(store.gfx||'auto')));
@@ -347,7 +347,7 @@ function loadHole(i){
  strokes=0;ball.x=hole.tee.x;ball.z=hole.tee.z;ball.y=hole.H(ball.x,ball.z);camP=null;
  $('hHole').textContent='Hole '+(i+1);$('hInfo').textContent='Par '+hole.par+' · '+hole.L+' yd · Hcp '+COURSE.hcp[i];
  atRest(true);
- if(store.autoFly&&!tour)startFly();
+ if(store.autoFly!==false&&!tour)startFly();
 }
 const pinDist=()=>Math.hypot(hole.cup.x-ball.x,hole.cup.z-ball.z);
 function atRest(first){
