@@ -441,7 +441,7 @@ function frame(t){
  if(!running)return;requestAnimationFrame(frame);let dt=Math.min(.05,(t-last)/1000);last=t;
  if(mode==='bar'){barFrame(dt);return;}
  if(st==='m1'){meter.pos+=meter.dir*dt/1.15;if(meter.pos>=1.1){meter.pos=1.1;meter.dir=-1;}if(meter.pos<=0&&meter.dir<0){st='aim';meter.pos=0;$('swing').textContent='Tap to swing';$('mMark').style.display='none';}$('mFill').style.width=mPct(meter.pos);$('mMark').style.left=mPct(meter.pos);}
- else if(st==='m2'){const T=1.5*meterSp();meter.t+=dt;meter.x=-Math.cos(meter.t/T*Math.PI*2);$('dMark').style.left=(50+meter.x*50)+'%';if(meter.t>=T*2.5){$('dirm').classList.remove('live');fire(meter.p,meter.x<0?-3:3);}}
+ else if(st==='m2'){const T=3.2*meterSp();meter.t+=dt;{const ph=(meter.t/T)%1;meter.x=ph<.5?-1+ph*4:3-ph*4;}$('dMark').style.left=(50+meter.x*50)+'%';if(meter.t>=T*4){$('dirm').classList.remove('live');fire(meter.p,meter.x<0?-3:3);}}
  acu+=dt;while(acu>=1/120){acu-=1/120;if(st==='fly'||st==='roll')step(1/120);}
  render(dt);
 }
@@ -484,7 +484,7 @@ let shape=0;const SHN={'-2':'Big draw','-1':'Draw','0':'Straight','1':'Fade','2'
 function shapeK(){if(CLUBS[club].putt||lie==='sand')return 0;return shape*(lie==='rough'?.5:1)*(CLUBS[club].c<95?.5:1);}
 const DF=()=>store.diff||'std';
 function zoneW(){const k=Math.abs(shapeK()),d=DF();return d==='tour'?.035*(1-.14*k)*(club<=2?.85:1)*(lie==='rough'?.85:lie==='sand'?.72:1):.035*(d==='easy'?1.5:1)*(1-.08*k);}
-function dirZ(){return zoneW()/.035*.13;}
+function dirZ(){return zoneW()/.035*.2;}
 function meterSp(){const d=DF();return d==='easy'?1.3:d==='std'?1:CLUBS[club].putt?1.15:.82+.33*club/Math.max(1,PUTTER-1);}
 const _sp={};
 function launch(p,err,noisy){
