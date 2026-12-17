@@ -367,7 +367,9 @@ function tapSwing(){
  else if(st==='m1'){meter.p=clamp(meter.pos,.03,1.1);st='m2';$('swing').textContent='Tap on the white zone';}
  else if(st==='m2'){fire(meter.p,clamp(meter.pos/zoneW(),-3,3));}
 }
-function fire(p,err){
+let pend=null;
+function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
+function fireNow(p,err){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax();strokes++;$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';
  const over=p>1?(p-1)*8:0;err+=(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0};treeHit=new Set();
@@ -683,9 +685,11 @@ function avInit(){
 }
 function avFrame(dt){
  if(!av||!hole)return;const u=av.g.userData,putt=CLUBS[club].putt||(shot&&shot.putt),A=putt?.38:2.25;let tg=0;
- if(st==='aim'||st==='m1'||st==='m2'){const fx=-Math.cos(aim),fz=Math.sin(aim),ry=Math.atan2(fx,fz),c=Math.cos(ry),s=Math.sin(ry),ox=av.off.x*c+av.off.z*s,oz=-av.off.x*s+av.off.z*c,x=ball.x-ox,z=ball.z-oz;
+ if(st==='aim'||st==='m1'||st==='m2'||st==='swing'){const fx=-Math.cos(aim),fz=Math.sin(aim),ry=Math.atan2(fx,fz),c=Math.cos(ry),s=Math.sin(ry),ox=av.off.x*c+av.off.z*s,oz=-av.off.x*s+av.off.z*c,x=ball.x-ox,z=ball.z-oz;
   av.g.position.set(x,hole.H(x,z),z);av.g.rotation.y=ry;av.fol=-1;av.g.visible=!fly&&!reading;
-  tg=st==='m1'?-A*Math.min(1,meter.pos):st==='m2'?-A*Math.max(0,Math.min(1,meter.pos/Math.max(.2,meter.p))):0;av.th+=(tg-av.th)*Math.min(1,dt*18);}
+  if(st==='swing'&&pend){const pw=Math.max(.25,Math.min(1,pend.p)),T1=putt?.42:.62,T2=putt?.2:.2,B=A*(putt?pw:.45+.55*pw);pend.t+=dt;
+   if(pend.t<T1){const k=pend.t/T1;av.th=-B*(1-(1-k)*(1-k));}else if(pend.t<T1+T2){const k=(pend.t-T1)/T2;av.th=-B*(1-k*k);}else{const q=pend;pend=null;av.th=0;fireNow(q.p,q.err);}}
+  else av.th+=(0-av.th)*Math.min(1,dt*18);}
  else{if(av.fol<0)av.fol=0;av.fol+=dt;const k=Math.min(1,av.fol/.32),e=1-(1-k)*(1-k);av.th+=((putt?.5:2.5)*e-av.th)*Math.min(1,dt*22);}
  u.arms.rotation.z=av.th;u.torso.rotation.y=av.th*.3;u.body.rotation.y=av.th*.08;
 }
