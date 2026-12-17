@@ -193,7 +193,13 @@ body.playing #game{display:block} body.playing #home{display:none}
 .club b{font-size:22px;text-transform:uppercase;display:block}
 .club small{font-size:14px;color:var(--sky)}
 .meter{position:relative;height:26px;background:rgba(15,42,34,.9);border-radius:5px;overflow:hidden;border:1px solid rgba(243,245,238,.35)}
-.meter .zone{position:absolute;top:0;bottom:0;background:rgba(243,245,238,.9)}
+.meter .zone{display:none}
+.mlab{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-family:var(--display);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(243,245,238,.6);z-index:2;pointer-events:none}
+.dirm{position:relative;height:22px;background:rgba(15,42,34,.9);border-radius:5px;overflow:hidden;border:1px solid rgba(243,245,238,.35);opacity:.6}
+.dirm.live{opacity:1;border-color:var(--pencil)}
+.dirm .dz{position:absolute;top:0;bottom:0;background:rgba(243,245,238,.9)}
+.dirm .dc{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--flag)}
+.dirm .dmk{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2.5px;background:var(--pencil);box-shadow:0 0 0 1px var(--ink);display:none}
 .meter .fill{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#6fb85a,var(--pencil) 75%,var(--flag));width:0}
 .meter .need{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 0 1px var(--ink)}
 .meter .mark{position:absolute;top:-2px;bottom:-2px;width:4px;background:#fff;box-shadow:0 0 0 1px var(--ink);display:none}
@@ -249,7 +255,8 @@ body.playing #game{display:block} body.playing #home{display:none}
   <div class="hud bot">
     <div class="clubrow"><button class="ib" id="clubDn" type="button" aria-label="Shorter club">&#8249;</button><div class="club"><b id="cName">Driver</b><small id="cInfo" class="num">250 yd</small></div><button class="ib" id="clubUp" type="button" aria-label="Longer club">&#8250;</button></div>
     <div class="shape" id="shape"><button type="button" data-s="-2" aria-pressed="false">Draw+</button><button type="button" data-s="-1" aria-pressed="false">Draw</button><button type="button" data-s="0" aria-pressed="true">Straight</button><button type="button" data-s="1" aria-pressed="false">Fade</button><button type="button" data-s="2" aria-pressed="false">Fade+</button></div><div id="shapeNote" class="shapeNote"></div>
-    <div class="meter" id="meter"><div class="zone" id="mZone"></div><div class="fill" id="mFill"></div><div class="need" id="mNeed"></div><div class="mark" id="mMark"></div></div>
+    <div class="meter" id="meter"><span class="mlab">Distance</span><div class="zone" id="mZone"></div><div class="fill" id="mFill"></div><div class="need" id="mNeed"></div><div class="mark" id="mMark"></div></div>
+    <div class="dirm" id="dirm"><span class="mlab">Direction</span><div class="dz" id="dZone"></div><div class="dc"></div><div class="dmk" id="dMark"></div></div>
     <button class="swing" id="swing" type="button">Tap to swing</button>
   </div>
   <div id="barHud"><div class="plate"><b>Coach’s Corner</b><small>Spike · walk around</small></div><button class="ib" id="barExit" type="button">Leave</button><div id="stick" aria-label="Move"><i></i></div><p>Left stick walks. Drag to look. Far-left corner and bar doors lead to the patio; the front doors lead to the parking lot. On a laptop use W A S D.</p></div>

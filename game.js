@@ -331,7 +331,7 @@ function atRest(first){
  aim=Math.atan2(tx-ball.x,tz-ball.z);const d=Math.hypot(tx-ball.x,tz-ball.z);
  if(lie==='green'||(lie==='fringe'&&pinD<18))club=PUTTER;else{club=0;for(let k=PUTTER-1;k>=0;k--)if(CLUBS[k].c*SURF[lie].lie>=d*.985){club=k;break;}if(first&&hole.par>3)club=0;}
  maxPutt=clamp(pinD*1.5,3,75);tracer.geometry.setDrawRange(0,0);
- meter.pos=0;$('mFill').style.width='0';$('mMark').style.display='none';$('swing').textContent='Tap to swing';$('swing').disabled=false;
+ meter.pos=0;$('mFill').style.width='0';$('mMark').style.display='none';$('dMark').style.display='none';$('dirm').classList.remove('live');$('swing').textContent='Tap to swing';$('swing').disabled=false;
  hud();
 }
 function clubMax(){return CLUBS[club].putt?maxPutt:CLUBS[club].c*(lie==='bunker'&&club>=9?.9:SURF[lie].lie);}
@@ -344,7 +344,7 @@ function hud(){
  $('hShot').textContent='Shot '+(strokes+1);
  const cur=store.cur,done=cur.scores.reduce((a,b)=>a+b,0)-parOf(cur.holes[0],cur.holes[0]+cur.scores.length);$('hTot').textContent=cur.name+' · '+(done===0?'Even':fmtPar(done));
  const need=pinD/mx;$('mNeed').style.display=need<=1.08?'':'none';$('mNeed').style.left=mPct(Math.min(need,1.08));
- {const zw=zoneW();$('mZone').style.left=mPct(-zw);$('mZone').style.width=(2*zw/1.24*100)+'%';}shapeUI();
+ {const dz=dirZ();$('dZone').style.left=(50-dz*50)+'%';$('dZone').style.width=(dz*100)+'%';}shapeUI();
  const fx=Math.sin(aim),fz=Math.cos(aim),wr=wind.x*-fz+wind.z*fx,wf=wind.x*fx+wind.z*fz;$('windArrow').style.transform='rotate('+Math.atan2(wr,wf)*180/Math.PI+'deg)';$('hWind').textContent=wind.mph+' mph · '+WX.label;
  $('bellBtn').style.display=bellsNear(70).length?'':'none';
  aimGeo();
@@ -363,9 +363,9 @@ function startFly(tg){if(st!=='aim')return;reading=false;fly=tg===true?{t:0,dur:
 function tapSwing(){
  if(fly){fly.t=fly.dur;return;}
  if(reading){reading=false;return;}
- if(st==='aim'){st='m1';meter.pos=0;meter.dir=1;$('mMark').style.display='block';$('swing').textContent='Tap for power';}
- else if(st==='m1'){meter.p=clamp(meter.pos,.03,1.1);st='m2';$('swing').textContent='Tap on the white zone';}
- else if(st==='m2'){fire(meter.p,clamp(meter.pos/zoneW(),-3,3));}
+ if(st==='aim'){st='m1';meter.pos=0;meter.dir=1;$('mMark').style.display='block';$('swing').textContent='Tap for distance';}
+ else if(st==='m1'){meter.p=clamp(meter.pos,.03,1.1);st='m2';meter.t=0;meter.x=-1;$('dMark').style.display='block';$('dirm').classList.add('live');$('swing').textContent='Tap for direction';}
+ else if(st==='m2'){$('dirm').classList.remove('live');fire(meter.p,clamp(meter.x/dirZ(),-3,3));}
 }
 let pend=null;
 function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
@@ -441,7 +441,7 @@ function frame(t){
  if(!running)return;requestAnimationFrame(frame);let dt=Math.min(.05,(t-last)/1000);last=t;
  if(mode==='bar'){barFrame(dt);return;}
  if(st==='m1'){meter.pos+=meter.dir*dt/1.15;if(meter.pos>=1.1){meter.pos=1.1;meter.dir=-1;}if(meter.pos<=0&&meter.dir<0){st='aim';meter.pos=0;$('swing').textContent='Tap to swing';$('mMark').style.display='none';}$('mFill').style.width=mPct(meter.pos);$('mMark').style.left=mPct(meter.pos);}
- else if(st==='m2'){meter.pos-=dt/1.15/meterSp();$('mMark').style.left=mPct(meter.pos);if(meter.pos<=-.12)fire(meter.p,-3);}
+ else if(st==='m2'){const T=1.5*meterSp();meter.t+=dt;meter.x=-Math.cos(meter.t/T*Math.PI*2);$('dMark').style.left=(50+meter.x*50)+'%';if(meter.t>=T*2.5){$('dirm').classList.remove('live');fire(meter.p,meter.x<0?-3:3);}}
  acu+=dt;while(acu>=1/120){acu-=1/120;if(st==='fly'||st==='roll')step(1/120);}
  render(dt);
 }
@@ -484,6 +484,7 @@ let shape=0;const SHN={'-2':'Big draw','-1':'Draw','0':'Straight','1':'Fade','2'
 function shapeK(){if(CLUBS[club].putt||lie==='sand')return 0;return shape*(lie==='rough'?.5:1)*(CLUBS[club].c<95?.5:1);}
 const DF=()=>store.diff||'std';
 function zoneW(){const k=Math.abs(shapeK()),d=DF();return d==='tour'?.035*(1-.14*k)*(club<=2?.85:1)*(lie==='rough'?.85:lie==='sand'?.72:1):.035*(d==='easy'?1.5:1)*(1-.08*k);}
+function dirZ(){return zoneW()/.035*.13;}
 function meterSp(){const d=DF();return d==='easy'?1.3:d==='std'?1:CLUBS[club].putt?1.15:.82+.33*club/Math.max(1,PUTTER-1);}
 const _sp={};
 function launch(p,err,noisy){
