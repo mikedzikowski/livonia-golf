@@ -142,6 +142,7 @@ function renderHome(){
  document.querySelectorAll('#wx button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===(store.wx||'live')));resolveWx();$('wxNote').textContent=(store.wx||'live')==='live'?(lw()&&Date.now()-lw().t<6*3600e3?((COURSE.wn||'Livonia')+' now: ')+WX.label+', wind '+Math.round(WX.wind)+' mph. Updated '+new Date(lw().t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':'No live report for '+(COURSE.wn||'Livonia')+' in the last 6 hours, so rounds use fair weather.'):'Rounds use '+WX.label+', wind about '+WX.wind+' mph.';
  document.querySelectorAll('#fly button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.f==='1')===!!store.autoFly));
  document.querySelectorAll('#tee button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.t===(store.tee||'g'));b.textContent=teeName(COURSE,b.dataset.t);});
+ document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===(store.diff||'std')));$('diffNote').textContent={easy:'Wide sweet spot, slower marker, no fat or thin shots.',std:'The original swing. Shaping the ball narrows the sweet spot a little; a full miss costs distance.',tour:'Narrower sweet spot with long clubs and bad lies, faster marker, fat and thin shots on big misses.'}[store.diff||'std'];
  document.querySelectorAll('#gfx button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===(store.gfx||'auto')));
  document.querySelectorAll('#len button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===store.len));
  const act=store.golfers.find(g=>g.id===store.active),pb=$('playBtn');pb.disabled=!act;
@@ -156,6 +157,7 @@ $('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('addName
 $('startHole').addEventListener('change',e=>{store.start=+e.target.value||0;save();renderHome();});
 $('span').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.one=b.dataset.o==='1';save();renderHome();});
 $('tee').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.tee=b.dataset.t;save();renderHome();});
+$('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.diff=b.dataset.d;save();renderHome();});
 $('gfx').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.gfx=b.dataset.g;save();renderHome();});
 $('len').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.len=b.dataset.l;if(store.cur&&store.cur.label!==store.len)store.cur=null;save();renderHome();});
 $('playBtn').addEventListener('click',()=>{const act=store.golfers.find(g=>g.id===store.active);if(!act)return;const want=wantRound();if(!(store.cur&&store.cur.golferId===act.id&&store.cur.course===COURSE.id&&store.cur.label===want.label))store.cur={id:uid(),golferId:act.id,name:act.name,course:COURSE.id,label:want.label,holes:want.holes,scores:[]};save();startGame();});
@@ -367,10 +369,10 @@ function tapSwing(){
 }
 function fire(p,err){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax();strokes++;$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';
- const over=p>1?(p-1)*8:0;err+=(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1);
+ const over=p>1?(p-1)*8:0;err+=(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0};treeHit=new Set();
  if(c.putt){const a=aim-err*.009,v=Math.sqrt(2*SURF.green.mu*G*p*mx);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';}
- else{let note='';const ae=Math.abs(err);if(ae>=2.5){const fat=Math.random()<.5;p*=fat?.7:.84;note=fat?'Caught it fat':'Caught it thin';}else if(ae<.3&&p>.55)note='Flushed it';
+ else{let note='';const ae=Math.abs(err),dfc=DF();if(dfc!=='easy'&&ae>=(dfc==='tour'?2.5:2.95)){const fat=Math.random()<.5;p*=fat?.7:.84;note=fat?'Caught it fat':'Caught it thin';}else if(ae<.3&&p>.55){note='Flushed it';p*=1.02;}
   const Q=launch(p,err),a=Q.a,sp=Q.sp,r=note==='Caught it thin'?Q.r*.6:Q.r;ball.vx=Math.sin(a)*Math.cos(r)*sp;ball.vz=Math.cos(a)*Math.cos(r)*sp;ball.vy=Math.sin(r)*sp;ball.y+=.05;shot.side=Q.side;shot.kl=Q.kl;shot.la=r*180/Math.PI;st='fly';
   if(note||Q.k)toast(note||(SHN[shape]||''),1300);}
  shot.dx=Math.sin(aim);shot.dz=Math.cos(aim);
@@ -478,8 +480,9 @@ $('swing').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.pre
 const setClub=d=>{if(st!=='aim')return;club=clamp(club+d,0,PUTTER);hud();};
 let shape=0;const SHN={'-2':'Big draw','-1':'Draw','0':'Straight','1':'Fade','2':'Big fade'};
 function shapeK(){if(CLUBS[club].putt||lie==='sand')return 0;return shape*(lie==='rough'?.5:1)*(CLUBS[club].c<95?.5:1);}
-function zoneW(){const k=Math.abs(shapeK());return .035*(1-.14*k)*(club<=2?.85:1)*(lie==='rough'?.85:lie==='sand'?.72:1);}
-function meterSp(){return CLUBS[club].putt?1.15:.82+.33*club/Math.max(1,PUTTER-1);}
+const DF=()=>store.diff||'std';
+function zoneW(){const k=Math.abs(shapeK()),d=DF();return d==='tour'?.035*(1-.14*k)*(club<=2?.85:1)*(lie==='rough'?.85:lie==='sand'?.72:1):.035*(d==='easy'?1.5:1)*(1-.08*k);}
+function meterSp(){const d=DF();return d==='easy'?1.3:d==='std'?1:CLUBS[club].putt?1.15:.82+.33*club/Math.max(1,PUTTER-1);}
 const _sp={};
 function launch(p,err,noisy){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax(),k=shapeK(),la=c.la+k*1.3,pw=Math.max(2,Math.min(p,1.06)*mx*(1+(WX.temp-70)*.0012)*(WX.wet?.975:1)*(1-.012*Math.abs(k)-(k>0?.012*k:0)));
