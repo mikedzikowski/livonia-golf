@@ -400,11 +400,13 @@ function tapSwing(){
 const RPM=[2700,3650,4350,4850,5300,6200,7100,8000,8700,9300,9800,10200,10500,0];
 function spinOf(p,q){const c=CLUBS[club];return c.putt?0:RPM[club]*({fairway:1,tee:1,fringe:.85,rough:.45,bunker:.6}[lie]||.7)*(WX.wet?.86:1)*clamp(.22+.78*p,.3,1)*(q==null?1:q);}
 const spinLbl=v=>v>=8300?'High':v>=6000?'Medium':v>=3800?'Low':'Very low';
+// The scorecard's handicap ranking: the No. 1 handicap hole plays tightest and No. 18 most forgiving.
+function hcpK(){const h=COURSE.hcp&&hole?COURSE.hcp[hole.idx]:0;return h?1+(9.5-h)/8.5*DIFFP.hk:1;}
 let pend=null;
 function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
 function fireNow(p,err){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax();strokes++;$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';
- const over=p>1?(p-1)*8:0,dk=SIMDET?0:({easy:.8,std:1,tour:1.25}[DF()]||1);err+=(SIMDET?0:1)*(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
+ const over=p>1?(p-1)*8:0,dk=SIMDET?0:({easy:.8,std:1,tour:1.25}[DF()]||1)*hcpK();err+=(SIMDET?0:1)*(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
  // No two swings are the same: every shot carries a little scatter in line and distance that good timing narrows but cannot remove.
  if(!c.putt)p*=1+gs()*(.022+.008*(1-club/12))*(S.disp>1?1.4:1)*dk*DIFFP.ds;
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,
@@ -748,7 +750,7 @@ function avFrame(dt){
  u.arms.rotation.z=av.th;u.torso.rotation.y=av.th*.3;u.body.rotation.y=av.th*.08;
 }
 // Test harness: plays whole rounds with a tapping "golfer" whose timing errors are drawn at random, with no drawing, to measure scoring.
-let SIM=false,simN=0,SIMDET=false,SIMTRIAL=false,SIMNOCUP=false;const DIFFP={th:2.2,ds:2.4,pu:1.35,pp:1.1,cap:.066,capV:1.6};/* tuned with simRounds so a well-timed, well-read round lands around par */let _gs=null;function gs(){if(_gs!=null){const v=_gs;_gs=null;return v;}let u=0;while(!u)u=Math.random();const m=Math.sqrt(-2*Math.log(u)),a=6.2832*Math.random();_gs=m*Math.sin(a);return m*Math.cos(a);}
+let SIM=false,simN=0,SIMDET=false,SIMTRIAL=false,SIMNOCUP=false;const DIFFP={th:2.7,ds:2.9,pu:1.55,pp:1.2,cap:.062,capV:1.5,hk:.18};/* tuned with simRounds so a well-timed, well-read round lands around par */let _gs=null;function gs(){if(_gs!=null){const v=_gs;_gs=null;return v;}let u=0;while(!u)u=Math.random();const m=Math.sqrt(-2*Math.log(u)),a=6.2832*Math.random();_gs=m*Math.sin(a);return m*Math.cos(a);}
 function simRounds(n,sp,sd,smart){
  const trial=(a,p)=>{const sv={x:ball.x,y:ball.y,z:ball.z,st,strokes,lie,club,pinD,aim,shot,maxPutt};SIMDET=SIMTRIAL=true;SIMNOCUP=!!CLUBS[club].putt;aim=a;const ux=(hole.cup.x-sv.x)/Math.max(.01,sv.pinD),uz=(hole.cup.z-sv.z)/Math.max(.01,sv.pinD);let cross=null;fireNow(p,0);let k=0;while((st==='fly'||st==='roll')&&k++<120*80){step(1/120);if(cross==null&&(ball.x-sv.x)*ux+(ball.z-sv.z)*uz>=sv.pinD)cross=-(ball.x-sv.x)*uz+(ball.z-sv.z)*ux;}
   const r={x:ball.x,z:ball.z,h:st==='holed',pen:strokes-sv.strokes>1,went:(ball.x-sv.x)*ux+(ball.z-sv.z)*uz,cross:cross==null?-(ball.x-sv.x)*uz+(ball.z-sv.z)*ux:cross};SIMDET=SIMTRIAL=SIMNOCUP=false;ball.x=sv.x;ball.y=sv.y;ball.z=sv.z;ball.vx=ball.vy=ball.vz=0;st=sv.st;strokes=sv.strokes;lie=sv.lie;club=sv.club;pinD=sv.pinD;aim=sv.aim;shot=sv.shot;maxPutt=sv.maxPutt;return r;};
@@ -772,10 +774,10 @@ function simRounds(n,sp,sd,smart){
    if(strokes-s0>1)S.pen++;if(st==='wait')atRest(false);if(st==='holed')break;
    if(tee&&hole.par>3){S.fwN++;if(lie==='fairway')S.fw++;}
    if(!reached&&(lie==='green')){reached=true;if(strokes<=hole.par-2)gir=true;if(!wasPutt){S.prox+=pinD*3;S.proxN++;}}}
-  if(gir)S.gir++;S.holes++;tot+=simN;const d=simN-hole.par;S.dist[d]=(S.dist[d]||0)+1;}scores.push(tot);}}
+  if(gir)S.gir++;S.holes++;tot+=simN;const d=simN-hole.par;S.dist[d]=(S.dist[d]||0)+1;S.byHole=S.byHole||Array(18).fill(0);S.byHole[i]+=d;}scores.push(tot);}}
  finally{SIM=false;hole=keep.hole;strokes=keep.strokes;ball.x=keep.x;ball.z=keep.z;wind=keep.wind;if(hole)atRest(false);}
  scores.sort((a,b)=>a-b);const par=COURSE.par.reduce((a,b)=>a+b,0),avg=scores.reduce((a,b)=>a+b,0)/n;
- return{par,avg:+avg.toFixed(1),best:scores[0],p10:scores[Math.floor(n*.1)],median:scores[n>>1],p90:scores[Math.floor(n*.9)],worst:scores[n-1],underPar:+(scores.filter(v=>v<par).length/n*100).toFixed(0),fairways:+(S.fw/S.fwN*100).toFixed(0),gir:+(S.gir/S.holes*100).toFixed(0),puttsPerRound:+(S.putts/n).toFixed(1),proxFt:+(S.prox/Math.max(1,S.proxN)).toFixed(1),penPerRound:+(S.pen/n).toFixed(1),holeScores:S.dist};
+ return{par,avg:+avg.toFixed(1),best:scores[0],p10:scores[Math.floor(n*.1)],median:scores[n>>1],p90:scores[Math.floor(n*.9)],worst:scores[n-1],underPar:+(scores.filter(v=>v<par).length/n*100).toFixed(0),fairways:+(S.fw/S.fwN*100).toFixed(0),gir:+(S.gir/S.holes*100).toFixed(0),puttsPerRound:+(S.putts/n).toFixed(1),proxFt:+(S.prox/Math.max(1,S.proxN)).toFixed(1),penPerRound:+(S.pen/n).toFixed(1),holeScores:S.dist,byHole:S.byHole.map(v=>+(v/n).toFixed(2))};
 }
 function mkCart(u){
  const g=new THREE.Group(),L=c=>new THREE.MeshLambertMaterial({color:c}),B=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
