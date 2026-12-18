@@ -365,7 +365,7 @@ function atRest(first){
 function clubMax(){return CLUBS[club].putt?maxPutt:CLUBS[club].c*(lie==='bunker'&&club>=9?.9:SURF[lie].lie);}
 const mPct=p=>((p+.12)/1.24*100)+'%';
 function hud(){
- const c=CLUBS[club],mx=clubMax();$('cName').textContent=c.n;$('cInfo').textContent=c.putt?'up to '+Math.round(mx*3)+' ft':Math.round(mx)+' yd'+(SURF[lie].lie<1?' from this lie':'');
+ const c=CLUBS[club],mx=clubMax();$('cName').textContent=c.n;$('cInfo').textContent=c.putt?'up to '+Math.round(mx*3)+' ft':Math.round(mx)+' yd'+(SURF[lie].lie<1?' from this lie':'')+' · '+spinLbl(spinOf(1))+' spin';
  const el=Math.round((hole.H(hole.cup.x,hole.cup.z)-ball.y)*3);
  $('hDist').textContent=pinD<40&&(lie==='green'||lie==='fringe')?(pinD*3).toFixed(pinD<4?1:0)+' ft':Math.round(pinD)+' yd';
  $('hLie').textContent=SURF[lie].n+(Math.abs(el)>=1?' · '+(el>0?'+':'')+el+' ft':'');
@@ -395,6 +395,8 @@ function tapSwing(){
  else if(st==='m1'){meter.p=clamp(meter.pos,.03,1.1);st='m2';meter.t=0;meter.x=-1;$('dMark').style.display='block';$('dirm').classList.add('live');$('swing').textContent='Tap for direction';}
  else if(st==='m2'){$('dirm').classList.remove('live');fire(meter.p,clamp(meter.x/dirZ(),-3,3));}
 }
+function spinOf(p){const c=CLUBS[club];return c.putt?0:clamp((c.la-9)/24,.12,1)*({fairway:1,tee:1,fringe:.8,rough:.38,bunker:.55}[lie]||.7)*(WX.wet?.9:1)*clamp(.55+.5*p,.5,1.05);}
+const spinLbl=v=>v>=.75?'High':v>=.5?'Medium':v>=.28?'Low':'Very low';
 let pend=null;
 function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
 function fireNow(p,err){
@@ -402,7 +404,7 @@ function fireNow(p,err){
  const over=p>1?(p-1)*8:0;err+=(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,
   // backspin: more loft and a clean lie bite harder; rough and sand take most of it off
-  spin:c.putt?0:clamp((c.la-9)/24,.12,1)*({fairway:1,tee:1,fringe:.8,rough:.38,bunker:.55}[lie]||.7)*(WX.wet?.9:1)*clamp(.55+.5*p,.5,1.05)};treeHit=new Set();
+  spin:spinOf(p)};treeHit=new Set();
  if(c.putt){const a=aim-err*.009,v=Math.sqrt(2*SURF.green.mu*G*p*mx);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';}
  else{let note='';const ae=Math.abs(err),dfc=DF();if(dfc!=='easy'&&ae>=(dfc==='tour'?2.5:2.95)){const fat=Math.random()<.5;p*=fat?.7:.84;note=fat?'Caught it fat':'Caught it thin';}else if(ae<.3&&p>.55){note='Flushed it';p*=1.02;}
   const Q=launch(p,err),a=Q.a,sp=Q.sp,r=note==='Caught it thin'?Q.r*.6:Q.r;ball.vx=Math.sin(a)*Math.cos(r)*sp;ball.vz=Math.cos(a)*Math.cos(r)*sp;ball.vy=Math.sin(r)*sp;ball.y+=.05;shot.side=Q.side;shot.kl=Q.kl;shot.la=r*180/Math.PI;st='fly';
