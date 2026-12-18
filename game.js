@@ -365,7 +365,7 @@ function atRest(first){
 function clubMax(){return CLUBS[club].putt?maxPutt:CLUBS[club].c*(lie==='bunker'&&club>=9?.9:SURF[lie].lie);}
 const mPct=p=>((p+.12)/1.24*100)+'%';
 function hud(){
- const c=CLUBS[club],mx=clubMax();$('cName').textContent=c.n;$('cInfo').textContent=c.putt?'up to '+Math.round(mx*3)+' ft':Math.round(mx)+' yd'+(SURF[lie].lie<1?' from this lie':'')+' · '+spinLbl(spinOf(1))+' spin';
+ const c=CLUBS[club],mx=clubMax();$('cName').textContent=c.n;$('cInfo').textContent=c.putt?'up to '+Math.round(mx*3)+' ft':Math.round(mx)+' yd'+(SURF[lie].lie<1?' from this lie':'')+' · '+(Math.round(spinOf(1)/100)/10).toFixed(1)+'k rpm';
  const el=Math.round((hole.H(hole.cup.x,hole.cup.z)-ball.y)*3);
  $('hDist').textContent=pinD<40&&(lie==='green'||lie==='fringe')?(pinD*3).toFixed(pinD<4?1:0)+' ft':Math.round(pinD)+' yd';
  $('hLie').textContent=SURF[lie].n+(Math.abs(el)>=1?' · '+(el>0?'+':'')+el+' ft':'');
@@ -395,8 +395,11 @@ function tapSwing(){
  else if(st==='m1'){meter.p=clamp(meter.pos,.03,1.1);st='m2';meter.t=0;meter.x=-1;$('dMark').style.display='block';$('dirm').classList.add('live');$('swing').textContent='Tap for direction';}
  else if(st==='m2'){$('dirm').classList.remove('live');fire(meter.p,clamp(meter.x/dirZ(),-3,3));}
 }
-function spinOf(p){const c=CLUBS[club];return c.putt?0:clamp((c.la-9)/24,.12,1)*({fairway:1,tee:1,fringe:.8,rough:.38,bunker:.55}[lie]||.7)*(WX.wet?.9:1)*clamp(.55+.5*p,.5,1.05);}
-const spinLbl=v=>v>=.75?'High':v>=.5?'Medium':v>=.28?'Low':'Very low';
+// Backspin in rpm. Base figures follow tour launch-monitor averages by club (about 2,700 driver, 7,100 seven iron, 9,300 pitching wedge);
+// the lie, a wet ball, swing length and strike quality scale it. 9,300 rpm is the reference "1.0" the landing model uses.
+const RPM=[2700,3650,4350,4850,5300,6200,7100,8000,8700,9300,9800,10200,10500,0];
+function spinOf(p,q){const c=CLUBS[club];return c.putt?0:RPM[club]*({fairway:1,tee:1,fringe:.85,rough:.45,bunker:.6}[lie]||.7)*(WX.wet?.86:1)*clamp(.22+.78*p,.3,1)*(q==null?1:q);}
+const spinLbl=v=>v>=8300?'High':v>=6000?'Medium':v>=3800?'Low':'Very low';
 let pend=null;
 function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
 function fireNow(p,err){
@@ -404,9 +407,10 @@ function fireNow(p,err){
  const over=p>1?(p-1)*8:0;err+=(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,
   // backspin: more loft and a clean lie bite harder; rough and sand take most of it off
-  spin:spinOf(p)};treeHit=new Set();
+  spin:0,rpm:0};treeHit=new Set();
  if(c.putt){const a=aim-err*.009,v=Math.sqrt(2*SURF.green.mu*G*p*mx);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';}
  else{let note='';const ae=Math.abs(err),dfc=DF();if(dfc!=='easy'&&ae>=(dfc==='tour'?2.5:2.95)){const fat=Math.random()<.5;p*=fat?.7:.84;note=fat?'Caught it fat':'Caught it thin';}else if(ae<.3&&p>.55){note='Flushed it';p*=1.02;}
+  {const qm=note==='Caught it fat'?.45:note==='Caught it thin'?.6:note==='Flushed it'?1.05:1-.4*Math.pow(Math.min(1,ae/3),1.3),k=shapeK();shot.rpm=spinOf(shot.pw,qm*(1+(k>0?.03:.04)*k));shot.spin=shot.rpm/9300;}
   const Q=launch(p,err),a=Q.a,sp=Q.sp,r=note==='Caught it thin'?Q.r*.6:Q.r;ball.vx=Math.sin(a)*Math.cos(r)*sp;ball.vz=Math.cos(a)*Math.cos(r)*sp;ball.vy=Math.sin(r)*sp;ball.y+=.05;shot.side=Q.side;shot.kl=Q.kl;shot.la=r*180/Math.PI;st='fly';
   if(note||Q.k)toast(note||(SHN[shape]||''),1300);}
  shot.dx=Math.sin(aim);shot.dz=Math.cos(aim);
@@ -415,7 +419,7 @@ function penalty(msg,x,z){strokes++;if(shot)shot.pen=1;toast(msg,2200);ball.x=x;
 function settle(){
  if(shot&&!shot.ob&&!pip(hole.cp,ball.x,ball.z)&&edgeD(hole.cp,ball.x,ball.z)>4){shot.ob=1;return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);}
  if(strokes>=10){toast('Picked up at 10');return holed(10);}
- if(shot&&!shot.putt&&!shot.pen&&shot.carry)toast(shot.cn+' · '+Math.round(shot.pw*100)+'% · carry '+Math.round(shot.carry)+' yd · total '+Math.round(Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ))+' yd',2600);
+ if(shot&&!shot.putt&&!shot.pen&&shot.carry)toast(shot.cn+' · '+Math.round(shot.pw*100)+'% · carry '+Math.round(shot.carry)+' yd · total '+Math.round(Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ))+' yd · '+(Math.round(shot.rpm/100)*100).toLocaleString()+' rpm'+(shot.zip?' · spun back':''),3000);
  st='wait';setTimeout(()=>{if(st==='wait')atRest(false);},650);
 }
 function outOf(){const g=GEO[COURSE.id].grid;return ball.x<g.x0+4||ball.x>g.x0+(g.nx-1)*g.s-4||ball.z<g.z0+4||ball.z>g.z0+(g.nz-1)*g.s-4;}
@@ -433,15 +437,17 @@ function step(dt){
     else{const k=.86+Math.random()*.1;ball.vx*=k;ball.vz*=k;turn((Math.random()-.5)*.14);toast('Through the leaves');}}}
   if(ag<=0){ball.y=gy;const sf=hole.surf(ball.x,ball.z);if(sf==='water')return wet();const S=SURF[sf];
    const hx=(hole.H(ball.x+.4,ball.z)-hole.H(ball.x-.4,ball.z))/.8,hz=(hole.H(ball.x,ball.z+.4)-hole.H(ball.x,ball.z-.4))/.8,nl=Math.hypot(hx,1,hz),nx=-hx/nl,ny=1/nl,nz=-hz/nl;
-   const vn=ball.vx*nx+ball.vy*ny+ball.vz*nz;let tx=ball.vx-vn*nx,ty=ball.vy-vn*ny,tz=ball.vz-vn*nz,keep=S.keep;let be=S.e;if(shot.first){const grn=sf==='green'||sf==='fringe';keep*=(grn?1-clamp(.2+.66*shot.spin,0,.88):1-clamp((shot.la-18)/40,0,.62))*(WX.wet?.8:1);if(grn){be*=1-.4*shot.spin;shot.grip=shot.spin;}shot.first=false;shot.carry=Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ);}
-   shot.kl=0;shot.side=0;const bn=-vn*be;ball.vx=tx*keep+bn*nx;ball.vy=ty*keep+bn*ny;ball.vz=tz*keep+bn*nz;shot.n++;
+   const vn=ball.vx*nx+ball.vy*ny+ball.vz*nz;let tx=ball.vx-vn*nx,ty=ball.vy-vn*ny,tz=ball.vz-vn*nz,keep=S.keep;let be=S.e;let zip=0;if(shot.first){const grn=sf==='green'||sf==='fringe',spd=Math.hypot(ball.vx,ball.vy,ball.vz)||1,steep=clamp((-vn/spd)/.766,.55,1.25);   // how steeply it meets the surface, so upslopes bite more and downslopes release
+     keep*=(grn?1-clamp(.2+.66*shot.spin*Math.min(1.1,steep),0,.9):1-clamp((shot.la-18)/40,0,.62))*(WX.wet?.8:1);
+     if(grn){be*=1-.4*Math.min(1,shot.spin);shot.grip=Math.min(1.2,shot.spin);zip=Math.max(0,shot.spin*steep-.93)*14*(sf==='green'?1:.5)*(WX.wet?1.1:1);}shot.first=false;shot.carry=Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ);}
+   shot.kl=0;shot.side=0;const bn=-vn*be,tl=Math.hypot(tx,ty,tz)||1,zk=keep-zip/tl;if(zk<0)shot.zip=1;ball.vx=tx*zk+bn*nx;ball.vy=ty*zk+bn*ny;ball.vz=tz*zk+bn*nz;shot.n++;
    if(bn<1.3||shot.n>6){ball.vy=0;st='roll';}}
  }else if(st==='roll'){
   const sf=hole.surf(ball.x,ball.z);if(sf==='water')return wet();if(outOf())return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);
   const S=SURF[sf],hx=(hole.H(ball.x+.25,ball.z)-hole.H(ball.x-.25,ball.z))/.5,hz=(hole.H(ball.x,ball.z+.25)-hole.H(ball.x,ball.z-.25))/.5,sp=Math.hypot(ball.vx,ball.vz);
   const cd=Math.hypot(ball.x-hole.cup.x,ball.z-hole.cup.z);if(cd<.1&&sp<2.1)return holed(strokes);
-  const gxa=-G*.714*hx,gza=-G*.714*hz,fr=S.mu*G*(WX.wet?(sf==='green'?1.12:1.35):1)*(1+3.2*(shot.grip||0));if(shot.grip)shot.grip*=Math.exp(-dt*1.1);
-  if(sp<.12&&Math.hypot(gxa,gza)<fr*1.15){ball.vx=ball.vz=0;return settle();}
+  const gxa=-G*.714*hx,gza=-G*.714*hz,fr0=S.mu*G*(WX.wet?(sf==='green'?1.12:1.35):1),fr=fr0*(1+3.2*(shot.grip||0));if(shot.grip)shot.grip*=Math.exp(-dt*1.1);
+  if(sp<.12&&Math.hypot(gxa,gza)<fr0*1.15){ball.vx=ball.vz=0;return settle();}   // the slope, not leftover spin, decides whether it stays put
   if(sp>1e-4){const dv=Math.min(sp,fr*dt);ball.vx-=ball.vx/sp*dv;ball.vz-=ball.vz/sp*dv;}
   ball.vx+=gxa*dt;ball.vz+=gza*dt;ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;ball.y=hole.H(ball.x,ball.z);shot.t=(shot.t||0)+dt;if(shot.t>40){ball.vx=ball.vz=0;return settle();}
  }
