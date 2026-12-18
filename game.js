@@ -104,7 +104,7 @@ let db=null,syncMsg='Scores are kept on this phone.';
 const clean=o=>{const c=Object.assign({},o);delete c.pending;return c;};
 async function pushPending(){if(!db)return;for(const [col,list] of [['golfers',store.golfers],['rounds',store.rounds],['landmarks',store.landmarks]])for(const it of list)if(it.pending){try{await db.doc(col+'/'+it.id).set(clean(it));delete it.pending;}catch(e){syncMsg='Scores are saved on this phone. Shared scores need edit access to this page.';}}save();}
 async function pull(){if(!db)return;try{for(const col of ['golfers','rounds','landmarks']){const snap=await db.collection(col).get();const remote=snap.docs.map(d=>d.data()).filter(d=>d&&d.id);const live=!(snap.metadata&&snap.metadata.fromCache);const ids=new Set(remote.map(d=>d.id));let list=store[col];if(live)list=list.filter(x=>x.pending||ids.has(x.id));const have=new Set(list.map(x=>x.id));for(const d of remote)if(!have.has(d.id))list.push(Object.assign({},d));store[col]=list;}syncMsg='Scores sync with everyone who can open this page.';save();await pushPending();}catch(e){syncMsg='Scores are saved on this phone. Shared scores are not reachable right now.';}renderHome();}
-async function initDb(){try{db=await(window.claude&&window.claude.use?window.claude.use('db'):null);}catch(e){db=null;}if(db){pull();for(const k in AREAS){try{const w=await db.doc(AREAS[k][2]).get();if(w&&w.exists){const d=w.data();if(d&&d.t&&!(WXA[k]&&WXA[k].t>d.t)){WXA[k]=d;renderHome();}}}catch(e){}}}}
+async function initDb(){try{db=await(window.claude&&window.claude.use?window.claude.use('db'):null);}catch(e){db=null;}if(db){pull();try{const w=await db.doc('scores/current').get();if(w&&w.exists){const d=w.data();if(d&&d.t&&d.games&&!(SCORES&&SCORES.t>d.t))SCORES=d;}}catch(e){}for(const k in AREAS){try{const w=await db.doc(AREAS[k][2]).get();if(w&&w.exists){const d=w.data();if(d&&d.t&&!(WXA[k]&&WXA[k].t>d.t)){WXA[k]=d;renderHome();}}}catch(e){}}}}
 
 /* ---------- weather ---------- */
 const WXA={},AREAS={livonia:[42.43,-83.40,'weather/current'],'west-branch':[44.30,-84.33,'weather/west-branch']},lw=()=>WXA[(COURSE&&COURSE.wa)||'livonia']||null;let WX={cond:'clear',temp:70,wind:6,dir:250,wet:false,label:'Fair'};
@@ -609,7 +609,8 @@ function buildBar(){
  const ch2=ctex(320,180,(k,W,H)=>{const g=k.createLinearGradient(0,0,0,H);g.addColorStop(0,'#6db3e8');g.addColorStop(.5,'#bfe0f2');k.fillStyle=g;k.fillRect(0,0,W,H);k.fillStyle='#2f6a30';k.fillRect(0,80,W,30);k.fillStyle='#4d9a41';k.fillRect(0,100,W,80);k.fillStyle='#7fd163';k.beginPath();k.ellipse(190,132,90,20,0,0,7);k.fill();k.fillStyle='#fff';k.fillRect(214,84,2,46);k.fillStyle='#d8412f';k.fillRect(216,84,18,11);k.fillStyle='#14231d';k.fillRect(0,H-26,W,26);k.fillStyle='#f2c230';k.font='700 16px '+F;k.fillText('LIVE  ·  FOX CREEK  ·  HOLE 18',10,H-8);});
  const ch3=ctex(320,180,(k,W,H)=>{k.fillStyle='#152a52';k.fillRect(0,0,W,H);k.fillStyle='#d8412f';k.fillRect(0,0,W,34);k.fillStyle='#fff';k.font='700 22px '+F;k.fillText('LIVONIA GOLF TONIGHT',10,24);k.font='600 18px '+F;['Closest to the pin  ·  Hole 8','Long drive  ·  Hole 5','Skins game tees off at 6'].forEach((t,i)=>k.fillText(t,14,66+i*34));});
  const kc=document.createElement('canvas');kc.width=640;kc.height=360;const kt=new THREE.CanvasTexture(kc);
- const chans=[tvt,ch2,kt,ch3];let tn=0;
+ const scv=document.createElement('canvas');scv.width=640;scv.height=360;const sct=new THREE.CanvasTexture(scv);
+ const chans=[tvt,sct,kt,ch2,sct,ch3,kt];let tn=0;
  const tv=(w,x,y,z,ry)=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.BoxGeometry(w+.08,w*.5625+.08,.05),M.black));const p=new THREE.Mesh(new THREE.PlaneGeometry(w,w*.5625),new THREE.MeshBasicMaterial({map:chans[tn++%3]}));p.position.z=.03;g.add(p);g.position.set(x,y,z);g.rotation.y=ry;s.add(g);};
  // far wall: brick, windows with blinds, fireplace, TVs, navy band
  mesh(new THREE.BoxGeometry(10.3,2.3,.2),brick(10.3,3),-1.85,1.15,-HZ-.1);mesh(new THREE.BoxGeometry(2.3,2.3,.2),brick(2.3,3),5.85,1.15,-HZ-.1);for(const x of [3.3,4.7])ibox('oak',.14,2.3,.3,x,1.15,-HZ-.1);ibox('glass',.05,2.1,1.4,3.2,1.05,-HZ-.85,.2);ibox('oakD',1.4,.04,.4,4,0,-HZ-.1);ibox('oakD',14,.7,.2,0,2.65,-HZ-.1);ibox('navy',14,.6,.2,0,3.3,-HZ-.1);ibox('cream',14,.04,.22,0,3.02,-HZ-.1);
@@ -685,7 +686,7 @@ function buildBar(){
  const sunB=new THREE.DirectionalLight(0xfff2dc,.5);sunB.position.set(-.6,1,.3);s.add(sunB);
  const ub=new THREE.BoxGeometry(1,1,1),q=new THREE.Quaternion(),up=new v3(0,1,0);for(const k in inst){const im=new THREE.InstancedMesh(ub,M[k],inst[k].length);inst[k].forEach((a,i)=>{q.setFromAxisAngle(up,a[6]);m4.compose(new v3(a[3],a[4],a[5]),q,new v3(a[0],a[1],a[2]));im.setMatrixAt(i,m4);});im.frustumCulled=false;s.add(im);}
  s.add(new THREE.AmbientLight(0xfff4e6,.5));s.add(new THREE.HemisphereLight(0xffffff,0x8a6a4a,.24));for(const [x,z,it] of [[0,-6,.42],[0,0,.42],[0,6,.42],[5.6,-1.5,.5],[-4.5,-3,.3]]){const p=new THREE.PointLight(0xffe9c8,it,13);p.position.set(x,3.1,z);s.add(p);}
- bar={s,c,cols,tvc,tvt,kc,kt,keno:{g:4000+Math.floor(Math.random()*900),t0:0,nums:[]},bx:HX-.35,bz:HZ-.35,x:2.7,z:8.7,yaw:0,pitch:0,recap:null,t:0,tvT:0,kT:0};
+ bar={s,c,cols,tvc,tvt,sc:scv,sct,scT:0,kc,kt,keno:{g:4000+Math.floor(Math.random()*900),t0:0,nums:[]},bx:HX-.35,bz:HZ-.35,x:2.7,z:8.7,yaw:0,pitch:0,recap:null,t:0,tvT:0,kT:0};
 }
 // Real surroundings for the bar: Fox Creek's aerial photo, trees, pins and the parking lot, placed around the clubhouse footprint.
 // Beverage cart: drives a cart path on the hole now and then, and past the patio at the bar.
@@ -773,6 +774,28 @@ function barOutside(s,g,T){
  if(cars.length){const ub=new THREE.BoxGeometry(1,1,1),body=new THREE.InstancedMesh(ub,new THREE.MeshLambertMaterial(),cars.length),cab=new THREE.InstancedMesh(ub,new THREE.MeshLambertMaterial({color:0x15181c}),cars.length),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();
   cars.forEach((c,i)=>{const big=c[3];m4.compose(new v3(c[0],big?.62:.5,c[1]),q,new v3(1.85,big?.85:.62,big?4.9:4.4));body.setMatrixAt(i,m4);body.setColorAt(i,col.setHex(cols[c[2]]));m4.compose(new v3(c[0],big?1.3:1.02,c[1]+(big?.3:.15)),q,new v3(1.7,.5,big?2.9:2.2));cab.setMatrixAt(i,m4);});body.frustumCulled=cab.frustumCulled=false;s.add(body);s.add(cab);}
 }
+// Real football scores for the bar TVs. The public site reads ESPN's open scoreboard feed; where that is blocked the last saved snapshot is shown.
+let SCORES=null;
+function pullScores(){
+ const L=[['NFL','nfl'],['NCAAF','college-football']];
+ Promise.all(L.map(l=>fetch('https://site.api.espn.com/apis/site/v2/sports/football/'+l[1]+'/scoreboard').then(r=>r.json()).then(d=>(d.events||[]).map(e=>{const c=e.competitions[0],st=c.status||e.status,a=c.competitors.find(q=>q.homeAway==='away'),h=c.competitors.find(q=>q.homeAway==='home');
+  return{lg:l[0],a:a.team.abbreviation,as:+a.score||0,h:h.team.abbreviation,hs:+h.score||0,st:st.type.state,det:st.type.shortDetail,dt:Date.parse(e.date)};})).catch(()=>null)))
+ .then(r=>{const g=[].concat(...r.filter(Boolean));if(g.length)SCORES={t:Date.now(),live:true,games:g};}).catch(()=>{});
+}
+function drawScores(){
+ const b=bar,k=b.sc.getContext('2d'),W=640,H=360,F='"Barlow Condensed","Arial Narrow",sans-serif',S=SCORES;k.fillStyle='#0b1622';k.fillRect(0,0,W,H);k.textBaseline='middle';
+ k.fillStyle='#b3262a';k.fillRect(0,0,W,44);k.fillStyle='#fff';k.font='700 28px '+F;k.textAlign='left';k.fillText('SCOREBOARD',14,23);
+ if(!S||!S.games||!S.games.length){k.font='600 26px '+F;k.textAlign='center';k.fillStyle='#9fb6cf';k.fillText('Scores unavailable right now',W/2,H/2);b.sct.needsUpdate=true;return;}
+ const ord={in:0,post:1,pre:2},g=S.games.slice().sort((x,y)=>ord[x.st]-ord[y.st]||(x.st==='post'?y.dt-x.dt:x.dt-y.dt)),lgs=[...new Set(g.map(q=>q.lg))],lg=lgs[Math.floor(b.t/16)%lgs.length],G=g.filter(q=>q.lg===lg),pages=Math.max(1,Math.ceil(G.length/6)),pg=Math.floor(b.t/8)%pages,rows=G.slice(pg*6,pg*6+6);
+ k.textAlign='right';k.font='600 18px '+F;k.fillText(lg+(pages>1?'   '+(pg+1)+'/'+pages:'')+'   ·   '+(S.live?'LIVE':'AS OF '+new Date(S.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).toUpperCase()),W-14,23);
+ rows.forEach((q,i)=>{const x=10+(i%2)*315,y=54+Math.floor(i/2)*88,live=q.st==='in';k.fillStyle=live?'#16324f':'#122131';k.fillRect(x,y,305,80);if(live){k.fillStyle='#f2c230';k.fillRect(x,y,5,80);}
+  const line=(ab,sc,yy,win)=>{k.textAlign='left';k.font=(win?'700':'500')+' 28px '+F;k.fillStyle=win?'#fff':'#b9c6d3';k.fillText(ab,x+16,yy);if(q.st!=='pre'){k.textAlign='right';k.fillText(''+sc,x+150,yy);}};
+  line(q.a,q.as,y+24,q.st==='pre'||q.as>=q.hs);line(q.h,q.hs,y+58,q.st==='pre'||q.hs>=q.as);
+  k.textAlign='right';k.font='600 17px '+F;k.fillStyle=live?'#f2c230':'#8fa3b6';const d=(q.st==='post'?'FINAL':String(q.det||'')).toUpperCase().replace(' - ','  ');k.fillText(d,x+295,y+41,135);});
+ const tk=g.map(q=>q.st==='pre'?q.a+' at '+q.h+'  '+String(q.det||'').replace(' - ',' '):q.a+' '+q.as+'  '+q.h+' '+q.hs+(q.st==='post'?'  F':'  '+q.det)).join('      •      '),tw=(k.font='600 20px '+F,k.measureText(tk).width)+W;
+ k.fillStyle='#f2c230';k.fillRect(0,H-34,W,34);k.fillStyle='#14231d';k.textAlign='left';k.font='600 20px '+F;k.fillText(tk,W-((b.t*70)%tw),H-16);
+ b.sct.needsUpdate=true;
+}
 function drawKeno(){
  const b=bar,K=b.keno,k=b.kc.getContext('2d'),W=640,H=360,F='"Barlow Condensed","Arial Narrow",sans-serif';if(!K.nums.length||b.t-K.t0>42){K.t0=b.t;K.g++;const a=[];while(a.length<20){const n=1+Math.floor(Math.random()*80);if(!a.includes(n))a.push(n);}K.nums=a;}
  const el=b.t-K.t0,shown=Math.min(20,Math.floor(el/1.1)),hit=new Set(K.nums.slice(0,shown));
@@ -798,7 +821,7 @@ function barFrame(dt){
  const ok=(x,z)=>((Math.abs(x)<b.bx&&Math.abs(z)<b.bz)||(x>-7.7&&x<-6.3&&z>-9.3&&z<-8.3)||(x>3.5&&x<4.5&&z>-10.7&&z<-9.3)||(x>-18.6&&x<-7.5&&z>-16.6&&z<-.4)||(x>-7.6&&x<7.6&&z>-16.6&&z<-10.5)||(x>-3.4&&x<-1.6&&z>9.3&&z<10.8)||(x>-7.6&&x<7.8&&z>10.6&&z<14.2))&&!b.cols.some(c=>x>c[0]-.3&&x<c[1]+.3&&z>c[2]-.3&&z<c[3]+.3);
  if(ok(b.x+dx,b.z))b.x+=dx;if(ok(b.x,b.z+dz))b.z+=dz;
  b.c.position.set(b.x,1.62+(l>.1?Math.sin(b.t*9)*.025:0),b.z);b.c.rotation.y=b.yaw;b.c.rotation.x=b.pitch;
- if(CART_ON&&b.cartF)b.cartF(dt);b.tvT-=dt;if(b.tvT<=0){b.tvT=.1;drawTV();}b.kT-=dt;if(b.kT<=0){b.kT=.5;drawKeno();}
+ if(CART_ON&&b.cartF)b.cartF(dt);b.scT-=dt;if(b.scT<=0){b.scT=45;pullScores();}b.tvT-=dt;if(b.tvT<=0){b.tvT=.1;drawTV();drawScores();}b.kT-=dt;if(b.kT<=0){b.kT=.5;drawKeno();}
  R3.render(b.s,b.c);
 }
 function enterBar(recap){
@@ -825,5 +848,5 @@ renderHome();initDb();loadUI();
 // On a normal web host there is no shared database: load the course landmarks shipped with the site and read live weather directly.
 fetch('landmarks.json').then(r=>r.ok?r.json():[]).then(L=>{let ch=false;for(const m of L)if(m&&m.id&&!store.landmarks.some(q=>q.id===m.id)){store.landmarks.push(m);ch=true;}if(ch)save();}).catch(()=>{});
 for(const k_ in AREAS){fetch('https://api.open-meteo.com/v1/forecast?latitude='+AREAS[k_][0]+'&longitude='+AREAS[k_][1]+'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph').then(r=>r.json()).then(d=>{const c=d&&d.current;if(!c||typeof c.temperature_2m!=='number')return;const k=c.weather_code,cond=k<=1?'clear':k<=3||k===45||k===48?'overcast':(k>=71&&k<=77)||k===85||k===86?'snow':'rain';WXA[k_]={t:Date.now(),temp:c.temperature_2m,wind:Math.round(c.wind_speed_10m),dir:c.wind_direction_10m,cond};renderHome();}).catch(()=>{});}
-window.__golf={set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
+window.__golf={set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
 })();
