@@ -144,7 +144,7 @@ table.lb{width:100%;border-collapse:collapse;background:var(--card);color:var(--
 .lb .tp{font-family:var(--display);font-size:20px;font-weight:700}
 .lb .under{color:var(--flag)}
 .sync{font-size:13px;color:var(--muted);margin:8px 0 0}
-.playbar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--spruce) 35%);display:flex;justify-content:center}
+.playbar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--spruce) 35%);display:flex;flex-direction:column;align-items:center}
 .play{width:100%;max-width:528px;background:var(--pencil);color:var(--ink);border:0;border-radius:6px;padding:15px;font-family:var(--display);font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
 .play:disabled{opacity:.45}
 </style>
@@ -158,7 +158,7 @@ table.lb{width:100%;border-collapse:collapse;background:var(--card);color:var(--
     <button class="btn" id="barBtn" type="button" style="width:100%">Walk into Coach’s Corner</button>
     <p class="note">An early spike. The room is modeled on photos of the real bar at Fox Creek. Walk around, watch your round recap, the leaderboard and Keno on the TVs, or head out to the patio.</p>
   </section>
-  <div class="playbar"><button class="play" id="playBtn" type="button" disabled>Add a golfer to play</button></div>
+  <div class="playbar"><button class="play" id="playBtn" type="button" disabled>Add a golfer to play</button><button id="startOver" type="button" style="display:none;width:100%;margin-top:6px;background:none;border:0;color:var(--card);font-family:var(--display);font-size:15px;letter-spacing:.1em;text-transform:uppercase;text-decoration:underline;padding:6px">Start a new round instead</button></div>
 </main>
 
 <style>

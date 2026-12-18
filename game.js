@@ -147,6 +147,7 @@ function renderHome(){
  document.querySelectorAll('#len button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===store.len));
  const act=store.golfers.find(g=>g.id===store.active),pb=$('playBtn');pb.disabled=!act;
  const want=wantRound(),resume=store.cur&&act&&store.cur.golferId===act.id&&store.cur.course===COURSE.id&&store.cur.label===want.label;$('startHole').value=''+(+store.start||0);document.querySelectorAll('#span button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.o==='1')===!!store.one));$('span').style.display=+store.start?'':'none';$('startNote').textContent=+store.start?'This round plays '+lblOf(want.label).toLowerCase()+'.':'';
+ {const so=$('startOver');if(so){so.style.display=resume&&store.cur.scores.length?'':'none';}}
  pb.textContent=!act?'Add a golfer to play':resume?'Resume round · hole '+(store.cur.holes[0]+store.cur.scores.length+1):'Tee off as '+act.name+(want.label==='18'?'':' · '+lblOf(want.label));
  const wrap=$('lbWrap');const rs=store.rounds.filter(r=>r.course===COURSE.id).slice().sort((a,b)=>(a.label==='18'?0:1)-(b.label==='18'?0:1)||a.toPar-b.toPar||a.date-b.date).slice(0,25);
  if(!rs.length){wrap.textContent='';wrap.append(elx('p','empty','No finished rounds yet. The first card in goes on top.'));}
@@ -160,6 +161,7 @@ $('tee').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.diff=b.dataset.d;save();renderHome();});
 $('gfx').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.gfx=b.dataset.g;save();renderHome();});
 $('len').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;store.len=b.dataset.l;if(store.cur&&store.cur.label!==store.len)store.cur=null;save();renderHome();});
+$('startOver').addEventListener('click',()=>{if(!store.cur)return;if(!confirm('Start over? This wipes the '+store.cur.scores.length+' finished hole(s) in your round in progress.'))return;store.cur=null;save();renderHome();});
 $('playBtn').addEventListener('click',()=>{const act=store.golfers.find(g=>g.id===store.active);if(!act)return;const want=wantRound();if(!(store.cur&&store.cur.golferId===act.id&&store.cur.course===COURSE.id&&store.cur.label===want.label))store.cur={id:uid(),golferId:act.id,name:act.name,course:COURSE.id,label:want.label,holes:want.holes,scores:[]};save();startGame();});
 
 /* ---------- 3D game ---------- */
@@ -579,7 +581,12 @@ $('mapC').addEventListener('pointerdown',e=>{const r=$('mapC').getBoundingClient
  if(ed.on){const hitM=store.landmarks.find(q=>q.course===COURSE.id&&Math.hypot(m.sx(q.x,q.z)-px,m.sy(q.x,q.z)-py)<16);if(hitM){ed.sel=hitM;ed.type=null;}else if(ed.type){const mk={id:uid(),course:COURSE.id,type:ed.type,x:+wx.toFixed(1),z:+wz.toFixed(1),rot:0,pending:true};store.landmarks.push(mk);ed.sel=mk;ed.dirty=true;save();pushPending();}else ed.sel=null;edUI();drawMap();return;}
  if(st!=='aim')return;aim=Math.atan2(wx-ball.x,wz-ball.z);hud();drawMap();});
 $('cardBtn').onclick=()=>{const p=$('paper');p.textContent='';p.append(elx('h2','','Scorecard'),elx('p','',store.cur.name+' · '+COURSE.name+' · '+teeName(COURSE,store.tee||'g')+' tees'),cardTable());const b=elx('button','btn','Back to the hole');b.type='button';b.onclick=()=>$('sheet').classList.remove('show');p.append(b);$('sheet').classList.add('show');};
-$('quitBtn').onclick=()=>{const p=$('paper');p.textContent='';p.append(elx('h2','','Leave the round?'),elx('p','','Finished holes are kept. You restart the current hole when you come back.'));const a=elx('button','btn','Save and leave');a.type='button';a.onclick=exitGame;const b=elx('button','btn alt','Keep playing');b.type='button';b.onclick=()=>$('sheet').classList.remove('show');p.append(a,b);$('sheet').classList.add('show');};
+function restartRound(){if(!store.cur||tour)return;store.cur.scores=[];store.cur.id=uid();save();$('sheet').classList.remove('show');fly=null;$('game').classList.remove('flying');loadHole(store.cur.holes[0]);toast('Round restarted',1600);}
+function scrapRound(){store.cur=null;save();exitGame();renderHome();}
+$('quitBtn').onclick=()=>{const p=$('paper'),done=store.cur?store.cur.scores.length:0;p.textContent='';p.append(elx('h2','','Leave the round?'),elx('p','','Finished holes are kept. You restart the current hole when you come back.'));
+ const mk=(t,c,f)=>{const x=elx('button',c,t);x.type='button';x.onclick=f;return x;},close=()=>$('sheet').classList.remove('show');
+ const sure=(msg,yes,f)=>{p.textContent='';p.append(elx('h2','',msg),elx('p','',done?'This wipes the '+done+' hole'+(done>1?'s':'')+' you have finished in this round. It cannot be undone.':'Nothing is saved from this round yet.'),mk(yes,'btn',f),mk('Go back','btn alt',close));};
+ p.append(mk('Save and leave','btn',exitGame),mk('Start the round over','btn alt',()=>sure('Start this round over?','Yes, start over',restartRound)),mk('End round without saving','btn alt',()=>sure('End this round?','Yes, end it',scrapRound)),mk('Keep playing','btn alt',close));$('sheet').classList.add('show');};
 
 /* ---------- Coach's Corner (spike) ---------- */
 let mode='golf',bar=null;const keys={},joy={x:0,y:0};
