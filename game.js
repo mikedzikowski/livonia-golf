@@ -400,7 +400,9 @@ function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err
 function fireNow(p,err){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax();strokes++;$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';
  const over=p>1?(p-1)*8:0;err+=(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
- reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0};treeHit=new Set();
+ reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,
+  // backspin: more loft and a clean lie bite harder; rough and sand take most of it off
+  spin:c.putt?0:clamp((c.la-9)/24,.12,1)*({fairway:1,tee:1,fringe:.8,rough:.38,bunker:.55}[lie]||.7)*(WX.wet?.9:1)*clamp(.55+.5*p,.5,1.05)};treeHit=new Set();
  if(c.putt){const a=aim-err*.009,v=Math.sqrt(2*SURF.green.mu*G*p*mx);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';}
  else{let note='';const ae=Math.abs(err),dfc=DF();if(dfc!=='easy'&&ae>=(dfc==='tour'?2.5:2.95)){const fat=Math.random()<.5;p*=fat?.7:.84;note=fat?'Caught it fat':'Caught it thin';}else if(ae<.3&&p>.55){note='Flushed it';p*=1.02;}
   const Q=launch(p,err),a=Q.a,sp=Q.sp,r=note==='Caught it thin'?Q.r*.6:Q.r;ball.vx=Math.sin(a)*Math.cos(r)*sp;ball.vz=Math.cos(a)*Math.cos(r)*sp;ball.vy=Math.sin(r)*sp;ball.y+=.05;shot.side=Q.side;shot.kl=Q.kl;shot.la=r*180/Math.PI;st='fly';
@@ -421,17 +423,22 @@ function step(dt){
   acc(ball.vx,ball.vy,ball.vz,wind.x,wind.z,shot.kl,shot.side,_a);ball.vx+=_a.x*dt;ball.vy+=_a.y*dt;ball.vz+=_a.z*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt;
   if(outOf())return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);
   const gy=hole.H(ball.x,ball.z),ag=ball.y-gy;
-  if(ag<22)for(const t of hole.trees){if(treeHit.has(t))continue;const d=Math.hypot(ball.x-t.x,ball.z-t.z);if(d<t.r*.85&&ag<t.h*.95&&(ag>t.h*.3||d<.5)){treeHit.add(t);if(Math.random()<.6){ball.vx*=.18;ball.vz*=.18;ball.vy=Math.min(ball.vy,0)*.4;shot.kl=0;shot.side=0;toast('Off a tree');}}}
+  if(ag<22)for(const t of hole.trees){if(treeHit.has(t))continue;const d=Math.hypot(ball.x-t.x,ball.z-t.z);if(d<t.r*.85&&ag<t.h*.95&&(ag>t.h*.3||d<.5)){treeHit.add(t);
+    // Leaves, branches or wood: most contact slows and nudges the ball; only the trunk or a big limb knocks it down hard.
+    const trunk=d<.55&&ag<t.h*.45,edge=d/(t.r*.85),r=Math.random(),turn=a=>{const c=Math.cos(a),s=Math.sin(a),x=ball.vx*c-ball.vz*s;ball.vz=ball.vx*s+ball.vz*c;ball.vx=x;};
+    if(trunk||r<.12*(1.3-edge)){const k=.3+Math.random()*.18;ball.vx*=k;ball.vz*=k;turn((Math.random()-.5)*2.2);ball.vy=ball.vy>0?ball.vy*.3:ball.vy*.6;shot.kl=0;shot.side=0;shot.spin*=.3;toast(trunk?'Solid off the trunk':'Hit a limb');}
+    else if(r<.12+.5*(1.25-edge)){const k=.55+Math.random()*.25;ball.vx*=k;ball.vz*=k;turn((Math.random()-.5)*.6);ball.vy=ball.vy>0?ball.vy*.7:ball.vy;shot.kl*=.5;shot.side*=.4;shot.spin*=.6;toast('Clipped a branch');}
+    else{const k=.86+Math.random()*.1;ball.vx*=k;ball.vz*=k;turn((Math.random()-.5)*.14);toast('Through the leaves');}}}
   if(ag<=0){ball.y=gy;const sf=hole.surf(ball.x,ball.z);if(sf==='water')return wet();const S=SURF[sf];
    const hx=(hole.H(ball.x+.4,ball.z)-hole.H(ball.x-.4,ball.z))/.8,hz=(hole.H(ball.x,ball.z+.4)-hole.H(ball.x,ball.z-.4))/.8,nl=Math.hypot(hx,1,hz),nx=-hx/nl,ny=1/nl,nz=-hz/nl;
-   const vn=ball.vx*nx+ball.vy*ny+ball.vz*nz;let tx=ball.vx-vn*nx,ty=ball.vy-vn*ny,tz=ball.vz-vn*nz,keep=S.keep;if(shot.first){keep*=(1-clamp((shot.la-18)/40,0,.62))*(WX.wet?.8:1);shot.first=false;shot.carry=Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ);}
-   shot.kl=0;shot.side=0;const bn=-vn*S.e;ball.vx=tx*keep+bn*nx;ball.vy=ty*keep+bn*ny;ball.vz=tz*keep+bn*nz;shot.n++;
+   const vn=ball.vx*nx+ball.vy*ny+ball.vz*nz;let tx=ball.vx-vn*nx,ty=ball.vy-vn*ny,tz=ball.vz-vn*nz,keep=S.keep;let be=S.e;if(shot.first){const grn=sf==='green'||sf==='fringe';keep*=(grn?1-clamp(.2+.66*shot.spin,0,.88):1-clamp((shot.la-18)/40,0,.62))*(WX.wet?.8:1);if(grn){be*=1-.4*shot.spin;shot.grip=shot.spin;}shot.first=false;shot.carry=Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ);}
+   shot.kl=0;shot.side=0;const bn=-vn*be;ball.vx=tx*keep+bn*nx;ball.vy=ty*keep+bn*ny;ball.vz=tz*keep+bn*nz;shot.n++;
    if(bn<1.3||shot.n>6){ball.vy=0;st='roll';}}
  }else if(st==='roll'){
   const sf=hole.surf(ball.x,ball.z);if(sf==='water')return wet();if(outOf())return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);
   const S=SURF[sf],hx=(hole.H(ball.x+.25,ball.z)-hole.H(ball.x-.25,ball.z))/.5,hz=(hole.H(ball.x,ball.z+.25)-hole.H(ball.x,ball.z-.25))/.5,sp=Math.hypot(ball.vx,ball.vz);
   const cd=Math.hypot(ball.x-hole.cup.x,ball.z-hole.cup.z);if(cd<.1&&sp<2.1)return holed(strokes);
-  const gxa=-G*.714*hx,gza=-G*.714*hz,fr=S.mu*G*(WX.wet?(sf==='green'?1.12:1.35):1);
+  const gxa=-G*.714*hx,gza=-G*.714*hz,fr=S.mu*G*(WX.wet?(sf==='green'?1.12:1.35):1)*(1+3.2*(shot.grip||0));if(shot.grip)shot.grip*=Math.exp(-dt*1.1);
   if(sp<.12&&Math.hypot(gxa,gza)<fr*1.15){ball.vx=ball.vz=0;return settle();}
   if(sp>1e-4){const dv=Math.min(sp,fr*dt);ball.vx-=ball.vx/sp*dv;ball.vz-=ball.vz/sp*dv;}
   ball.vx+=gxa*dt;ball.vz+=gza*dt;ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;ball.y=hole.H(ball.x,ball.z);shot.t=(shot.t||0)+dt;if(shot.t>40){ball.vx=ball.vz=0;return settle();}
@@ -855,5 +862,5 @@ renderHome();initDb();loadUI();
 // On a normal web host there is no shared database: load the course landmarks shipped with the site and read live weather directly.
 fetch('landmarks.json').then(r=>r.ok?r.json():[]).then(L=>{let ch=false;for(const m of L)if(m&&m.id&&!store.landmarks.some(q=>q.id===m.id)){store.landmarks.push(m);ch=true;}if(ch)save();}).catch(()=>{});
 for(const k_ in AREAS){fetch('https://api.open-meteo.com/v1/forecast?latitude='+AREAS[k_][0]+'&longitude='+AREAS[k_][1]+'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph').then(r=>r.json()).then(d=>{const c=d&&d.current;if(!c||typeof c.temperature_2m!=='number')return;const k=c.weather_code,cond=k<=1?'clear':k<=3||k===45||k===48?'overcast':(k>=71&&k<=77)||k===85||k===86?'snow':'rain';WXA[k_]={t:Date.now(),temp:c.temperature_2m,wind:Math.round(c.wind_speed_10m),dir:c.wind_direction_10m,cond};renderHome();}).catch(()=>{});}
-window.__golf={set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
+window.__golf={rest(){atRest();},get shot(){return shot;},set clubS(v){club=v;hud();},set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
 })();
