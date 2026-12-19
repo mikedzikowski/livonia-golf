@@ -70,3 +70,40 @@ revoke all on function public.post_round(uuid,text,text,text,text,text,int,jsonb
 grant execute on function public.register_player(text,text) to anon, authenticated;
 grant execute on function public.post_round(uuid,text,text,text,text,text,int,jsonb,int) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+create table if not exists public.live(
+  player_id uuid primary key references public.players(id) on delete cascade,
+  name text not null, course text not null, label text not null,
+  tee text not null default 'g', diff text not null default 'std',
+  thru int not null, holes int not null, total int not null, to_par int not null,
+  updated_at timestamptz not null default now());
+create index if not exists live_course on public.live(course,updated_at);
+alter table public.live enable row level security;
+drop policy if exists live_read on public.live;
+create policy live_read on public.live for select using (true);
+revoke all on public.live from anon, authenticated;
+grant select on public.live to anon, authenticated;
+
+create or replace function public.post_live(p_player uuid, p_token text, p_course text, p_label text, p_tee text, p_diff text, p_thru int, p_holes int, p_total int, p_to_par int) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.players;
+begin
+  select * into r from public.players where id = p_player;
+  if not found or r.token_hash <> encode(sha256(convert_to(coalesce(p_token,''),'utf8')),'hex') then raise exception 'not_allowed'; end if;
+  if p_thru is null or p_thru < 1 then delete from public.live where player_id = r.id; return; end if;
+  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare') then raise exception 'bad_course'; end if;
+  if p_label not in ('18','F9','B9') and p_label !~ '^[0-9]{1,2}-[0-9]{1,2}$' then raise exception 'bad_label'; end if;
+  if p_tee not in ('g','w','r') or p_diff not in ('easy','std','tour') then raise exception 'bad_setup'; end if;
+  if p_holes < 1 or p_holes > 18 or p_thru > p_holes or p_total < p_thru or p_total > p_thru*20 or p_to_par < -p_thru*2 or p_to_par > p_thru*17 then raise exception 'bad_scores'; end if;
+  insert into public.live(player_id,name,course,label,tee,diff,thru,holes,total,to_par,updated_at)
+    values (r.id,r.name,p_course,p_label,p_tee,p_diff,p_thru,p_holes,p_total,p_to_par,now())
+  on conflict (player_id) do update set name=excluded.name,course=excluded.course,label=excluded.label,tee=excluded.tee,diff=excluded.diff,thru=excluded.thru,holes=excluded.holes,total=excluded.total,to_par=excluded.to_par,updated_at=now();
+end $$;
+revoke all on function public.post_live(uuid,text,text,text,text,text,int,int,int,int) from public;
+grant execute on function public.post_live(uuid,text,text,text,text,text,int,int,int,int) to anon, authenticated;
+create or replace function public.rounds_clear_live() returns trigger language plpgsql security definer set search_path = public as $$
+begin delete from public.live where player_id = new.player_id; return new; end $$;
+drop trigger if exists rounds_clear_live on public.rounds;
+create trigger rounds_clear_live after insert on public.rounds for each row execute function public.rounds_clear_live();
+revoke all on function public.rounds_clear_live() from public, anon, authenticated;
+notify pgrst, 'reload schema';
