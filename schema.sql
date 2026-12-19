@@ -107,3 +107,72 @@ drop trigger if exists rounds_clear_live on public.rounds;
 create trigger rounds_clear_live after insert on public.rounds for each row execute function public.rounds_clear_live();
 revoke all on function public.rounds_clear_live() from public, anon, authenticated;
 notify pgrst, 'reload schema';
+
+create table if not exists public.tee_times(
+  id text primary key, host uuid not null references public.players(id) on delete cascade,
+  course text not null, tee text not null default 'g', diff text not null default 'std', label text not null default '18',
+  at timestamptz not null, started_at timestamptz, created_at timestamptz not null default now());
+create table if not exists public.tee_players(
+  tee_id text not null references public.tee_times(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  name text not null, joined_at timestamptz not null default now(), primary key(tee_id,player_id));
+create index if not exists tee_times_at on public.tee_times(at);
+alter table public.tee_times enable row level security;
+alter table public.tee_players enable row level security;
+drop policy if exists tee_times_read on public.tee_times; create policy tee_times_read on public.tee_times for select using (true);
+drop policy if exists tee_players_read on public.tee_players; create policy tee_players_read on public.tee_players for select using (true);
+revoke all on public.tee_times from anon, authenticated; revoke all on public.tee_players from anon, authenticated;
+grant select on public.tee_times to anon, authenticated; grant select on public.tee_players to anon, authenticated;
+
+create or replace function public.player_check(p_player uuid, p_token text) returns public.players
+language plpgsql security definer set search_path = public as $$
+declare r public.players;
+begin
+  select * into r from public.players where id = p_player;
+  if not found or r.token_hash <> encode(sha256(convert_to(coalesce(p_token,''),'utf8')),'hex') then raise exception 'not_allowed'; end if;
+  return r;
+end $$;
+revoke all on function public.player_check(uuid,text) from public, anon, authenticated;
+
+create or replace function public.create_tee_time(p_player uuid, p_token text, p_course text, p_tee text, p_diff text, p_label text, p_at timestamptz) returns text
+language plpgsql security definer set search_path = public as $$
+declare r public.players := public.player_check(p_player,p_token); code text;
+begin
+  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare') then raise exception 'bad_course'; end if;
+  if p_tee not in ('g','w','r') or p_diff not in ('easy','std','tour') or p_label not in ('18','F9','B9') then raise exception 'bad_setup'; end if;
+  if p_at is null or p_at < now() - interval '1 hour' or p_at > now() + interval '90 days' then raise exception 'bad_time'; end if;
+  if (select count(*) from public.tee_times where host = r.id and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many'; end if;
+  code := substr(replace(gen_random_uuid()::text,'-',''),1,8);
+  insert into public.tee_times(id,host,course,tee,diff,label,at) values (code,r.id,p_course,p_tee,p_diff,p_label,p_at);
+  insert into public.tee_players(tee_id,player_id,name) values (code,r.id,r.name);
+  return code;
+end $$;
+create or replace function public.join_tee_time(p_player uuid, p_token text, p_tee text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.players := public.player_check(p_player,p_token);
+begin
+  perform 1 from public.tee_times where id = p_tee for update;
+  if not found then raise exception 'no_tee_time'; end if;
+  if exists (select 1 from public.tee_players where tee_id = p_tee and player_id = r.id) then return; end if;
+  if (select count(*) from public.tee_players where tee_id = p_tee) >= 4 then raise exception 'full'; end if;
+  insert into public.tee_players(tee_id,player_id,name) values (p_tee,r.id,r.name);
+end $$;
+create or replace function public.leave_tee_time(p_player uuid, p_token text, p_tee text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.players := public.player_check(p_player,p_token);
+begin
+  if exists (select 1 from public.tee_times where id = p_tee and host = r.id) then delete from public.tee_times where id = p_tee;
+  else delete from public.tee_players where tee_id = p_tee and player_id = r.id; end if;
+end $$;
+create or replace function public.start_tee_time(p_player uuid, p_token text, p_tee text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.players := public.player_check(p_player,p_token);
+begin
+  update public.tee_times set started_at = now() where id = p_tee and host = r.id;
+  if not found then raise exception 'not_host'; end if;
+end $$;
+do $$ declare f text; begin
+  foreach f in array array['create_tee_time(uuid,text,text,text,text,text,timestamptz)','join_tee_time(uuid,text,text)','leave_tee_time(uuid,text,text)','start_tee_time(uuid,text,text)'] loop
+    execute 'revoke all on function public.'||f||' from public'; execute 'grant execute on function public.'||f||' to anon, authenticated';
+  end loop; end $$;
+notify pgrst, 'reload schema';
