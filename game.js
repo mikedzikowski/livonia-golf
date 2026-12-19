@@ -163,12 +163,12 @@ function startTee(id){const t=(TT.rows||[]).find(x=>x.id===id),g=meG();if(!t||!g
 // A practice group with bots only: nothing is booked and nothing leaves this phone.
 function startBots(n){const g=meG();if(!g){ttMsg='Add a golfer above first.';renderTee();return;}gpEnd();const me=g.pid||'me';gp={id:'practice',me,g,order:[me],names:{[me]:g.name},S:{},here:{},ghost:{},rt:{say(){},close(){}},turn:null,since:Date.now(),lastP:0,bots:[]};for(let k=0;k<n;k++){const pid='bot'+(k+1);gp.bots.push({pid,max:[205,235,220][k],busy:0});gp.order.push(pid);gp.names[pid]=BOTN[k];gp.here[pid]={name:BOTN[k]};}store.cur=null;save();const G=gp;$('playBtn').click();gp=G;}
 // ---- Group play: one ball each, taking turns. Farthest from the hole plays next; everyone moves to the next hole together.
-const BUILD=4;let gp=null;const GPC=[0xf2c230,0x6fc3ff,0xff8a5c,0xc79bff];
+const BUILD=4;let gp=null;const GPC=[0x6fc3ff,0xff8a5c,0xc79bff,0x7be0a0];
 function gpMine(){return{pid:gp.me,h:hole?hole.idx:-1,n:st==='holed'?(store.cur&&store.cur.scores.length?store.cur.scores[store.cur.scores.length-1]:strokes):strokes,d:hole?+pinDist().toFixed(1):0,done:st==='holed',x:+ball.x.toFixed(1),y:+ball.y.toFixed(1),z:+ball.z.toFixed(1)};}
 function gpSend(){if(gp&&hole&&strokes===0&&st!=='holed')gp.tee={h:hole.idx,x:ball.x,y:ball.y,z:ball.z};if(!gp||!gp.rt||!hole||tour)return;gp.rt.say('s',gpMine());gpUI();setTimeout(gpUI,60);}
 function gpHello(){if(!gp||!gp.rt)return;gp.down=false;gp.rt.say('hello',{pid:gp.me});gpSend();}
 function gpReconnect(){if(!gp)return;try{gp.rt&&gp.rt.close();}catch(e){}gp.rt=roomConn(gp.id,gp.g,()=>({name:gp.g.name,ready:true,v:BUILD}));}
-function gpMsg(ev,p){if(!gp||!p||p.pid===gp.me)return;if(p.pid===gp.turn){gp.since=Date.now();if(ev==='s'&&p.n>0)gp.linger={pid:p.pid,until:Date.now()+1600};}if(ev==='hello')gpSend();else if(ev==='s'){gp.S[p.pid]=Object.assign({t:Date.now(),rx:p.x,rz:p.z},p);gpGhost(p.pid,p);}else if(ev==='p'){const o=gp.S[p.pid];if(o){o.x=p.x;o.y=p.y;o.z=p.z;o.fly=Date.now();}gpGhost(p.pid,p);}else if(ev==='bye'){delete gp.S[p.pid];delete gp.here[p.pid];gpGhost(p.pid,null);}gpUI();}
+function gpMsg(ev,p){if(!gp||!p||p.pid===gp.me)return;if(p.pid===gp.turn){gp.since=Date.now();if(ev==='s'&&p.n>0)gp.linger={pid:p.pid,until:Date.now()+2800};}if(ev==='hello')gpSend();else if(ev==='s'){gp.S[p.pid]=Object.assign({t:Date.now(),rx:p.x,rz:p.z},p);gpGhost(p.pid,p);}else if(ev==='p'){const o=gp.S[p.pid];if(o){o.x=p.x;o.y=p.y;o.z=p.z;o.fly=Date.now();}gpGhost(p.pid,p);}else if(ev==='w'){gp.av=gp.av||{};const a=gp.av[p.pid];if(a)a.sw=performance.now();const o=gp.S[p.pid];if(o)o.fly=Date.now();}else if(ev==='bye'){delete gp.S[p.pid];delete gp.here[p.pid];gpGhost(p.pid,null);}gpUI();}
 function gpGhost(pid,p){if(!scene)return;let m=gp.ghost[pid];if(!p){if(m)m.visible=false;return;}if(!m){m=gp.ghost[pid]=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshLambertMaterial({color:GPC[Math.max(0,gp.order.indexOf(pid))%4],emissive:0x222222}));m.position.set(p.x,p.y,p.z);scene.add(m);}m.userData.p=[p.x,p.y,p.z];}
 function gpOthers(){return gp.order.filter(p=>p!==gp.me&&gp.S[p]&&gp.here[p]);}
 // Whose turn on the hole I am on: among those not holed out, the ball farthest from the hole; ties go by the order on the tee.
@@ -183,7 +183,7 @@ function gpUI(){const e=$('gpBar'),sw=$('swing');if(!e)return;if(!gp||!running||
  if(gp.down)e.append(elx('div','off','Reconnecting…'));e.className=others.length||gp.down?'show':'';}
 function gpFrame(){if(!gp||!hole)return;const now=performance.now();if((st==='fly'||st==='roll')&&now-gp.lastP>130&&gp.rt){gp.lastP=now;gp.rt.say('p',{pid:gp.me,x:+ball.x.toFixed(1),y:+ball.y.toFixed(1),z:+ball.z.toFixed(1)});}
  for(const pid in gp.ghost){const m=gp.ghost[pid],o=gp.S[pid],u=m.userData.p;m.visible=!!(o&&u&&o.h===hole.idx&&(!o.done||(gp.linger&&gp.linger.pid===pid&&Date.now()<gp.linger.until))&&gp.here[pid]);if(!m.visible)continue;const k=.35;m.position.x+=(u[0]-m.position.x)*k;m.position.z+=(u[2]-m.position.z)*k;const bs=Math.max(.05,cam.position.distanceTo(m.position)*.0046);m.scale.setScalar(bs);m.position.y+=(u[1]+bs*.9-m.position.y)*k;}
- if(now-(gp.uiT||0)>1000){gp.uiT=now;gpUI();}gpBots();}
+ if(now-(gp.uiT||0)>1000){gp.uiT=now;gpUI();}gpBots();gpAvFrame();}
 function gpBotTick(){}
 // Practice partners: simulated golfers that live only on this phone, so group play can be tried alone.
 const BOTN=['Bot Bogey','Bot Birdie','Bot Par'];
@@ -192,18 +192,26 @@ function gpBots(){if(!gp||!gp.bots||!hole||tour)return;const now=Date.now();for(
   if(!s||s.h!==hole.idx||s.done||b.busy)continue;if(gpTurn()!==b.pid||(st!=='aim'&&st!=='holed'))continue;
   b.busy=1;setTimeout(()=>{if(!gp||!hole||!gp.S[b.pid]||gp.S[b.pid].h!==hole.idx){b.busy=0;return;}const o=gp.S[b.pid],dx=hole.cup.x-o.x,dz=hole.cup.z-o.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,r=Math.random;let go,side,holeIt=false;
    if(d<1.4||(d<4&&r()<.6)||(d<10&&r()<.22)||o.n>=7){go=d;side=0;holeIt=true;}else if(d<30){go=d*(.86+r()*.22);side=(r()-.5)*d*.08;}else{go=Math.min(d,b.max)*(.84+r()*.2);side=(r()-.5)*go*.14;}
-   const tx=o.x+ux*go-uz*side,tz=o.z+uz*go+ux*side,putt=d<30,T=putt?1400+go*40:2200+go*9,t0=performance.now(),x0=o.x,z0=o.z,apex=putt?0:Math.min(34,go*.16);
+   const tx=o.x+ux*go-uz*side,tz=o.z+uz*go+ux*side,putt=d<30,T=putt?2100+go*70:3200+go*14;let t0=performance.now();const x0=o.x,z0=o.z,apex=putt?0:Math.min(34,go*.16);
    const stepB=()=>{if(!gp||!hole||!gp.S[b.pid]){b.busy=0;return;}const u=Math.min(1,(performance.now()-t0)/T),e=putt?1-(1-u)*(1-u):u,x=x0+(tx-x0)*e,z=z0+(tz-z0)*e,y=hole.H(x,z)+4*apex*u*(1-u);gpMsg('p',{pid:b.pid,x,y,z});
-    if(u<1)return setTimeout(stepB,60);const nd=holeIt?0:Math.hypot(hole.cup.x-tx,hole.cup.z-tz);gpMsg('s',{pid:b.pid,h:hole.idx,n:o.n+1,d:+nd.toFixed(1),done:holeIt,x:tx,y:hole.H(tx,tz),z:tz});b.busy=0;};stepB();},1600+Math.random()*900);}}
+    if(u<1)return setTimeout(stepB,60);const nd=holeIt?0:Math.hypot(hole.cup.x-tx,hole.cup.z-tz);gpMsg('s',{pid:b.pid,h:hole.idx,n:o.n+1,d:+nd.toFixed(1),done:holeIt,x:tx,y:hole.H(tx,tz),z:tz});b.busy=0;};gpMsg('w',{pid:b.pid});setTimeout(()=>{t0=performance.now();stepB();},putt?700:920);},3200+Math.random()*1500);}}
+// A golfer figure for each partner, standing over their ball and swinging when they hit.
+function gpAvFrame(){if(!gp||!hole||!scene)return;gp.av=gp.av||{};const now=performance.now();for(const pid of gp.order){if(pid===gp.me)continue;const o=gp.S[pid];let a=gp.av[pid];const show=!!(o&&o.h===hole.idx&&!o.done&&gp.here[pid]&&!fly);
+  if(!a){if(!show)continue;const g=mkGolfer(GPC[Math.max(0,gp.order.indexOf(pid))%4]);g.updateMatrixWorld(true);const hp=g.userData.hd.getWorldPosition(new THREE.Vector3());a=gp.av[pid]={g,off:{x:hp.x,z:hp.z},th:0,sw:0,bx:null};scene.add(g);}
+  const mv=o&&o.fly&&Date.now()-o.fly<900;if(show&&(a.bx===null||(!mv&&!a.sw))){a.bx=o.rx;a.bz=o.rz;}const vis=show&&(gp.watchPid?pid===gp.watchPid:Math.hypot(a.bx-ball.x,a.bz-ball.z)>6);a.g.visible=vis;if(!vis)continue;
+  let dx=hole.cup.x-a.bx,dz=hole.cup.z-a.bz;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;const ry=Math.atan2(dx,dz),c=Math.cos(ry),sn=Math.sin(ry),x=a.bx-(a.off.x*c+a.off.z*sn),z=a.bz-(-a.off.x*sn+a.off.z*c);a.g.position.set(x,hole.H(x,z),z);a.g.rotation.y=ry;
+  const putt=d<30,A=putt?.38:2.25,T1=putt?.5:.72,T2=.22;let tg=0;if(a.sw){const t=(now-a.sw)/1000;if(t<T1){const k=t/T1;tg=-A*(1-(1-k)*(1-k));}else if(t<T1+T2){const k=(t-T1)/T2;tg=-A*(1-k*k);}else tg=(putt?.5:2.5)*Math.min(1,(t-T1-T2)/.32);if(t>T1+T2+1.2&&!mv)a.sw=0;}
+  a.th+=(tg-a.th)*.45;const u=a.g.userData;u.arms.rotation.z=a.th;u.torso.rotation.y=a.th*.3;u.body.rotation.y=a.th*.08;}}
 // While a partner is away, watch from behind their ball and follow their shot.
-function gpWatch(){const v3=THREE.Vector3;if(!gp||!hole||tour||fly||reading||(st!=='aim'&&st!=='holed'))return null;const lg=gp.linger&&Date.now()<gp.linger.until?gp.linger.pid:null,t=lg||gp.turn;if(!t||t===gp.me)return null;const o=gp.S[t],m=gp.ghost[t];if(!o||!m||o.h!==hole.idx||(o.done&&!lg)||!gp.here[t])return null;if(lg){const tp=camP?camP.clone():null;if(tp)return{tp,tl:new v3(m.position.x,m.position.y,m.position.z)};}
+function gpWatch(){const r=gpWatch0();if(gp)gp.watchPid=r?r.pid:null;return r;}
+function gpWatch0(){const v3=THREE.Vector3;if(!gp||!hole||tour||fly||reading||(st!=='aim'&&st!=='holed'))return null;const lg=gp.linger&&Date.now()<gp.linger.until?gp.linger.pid:null,t=lg||gp.turn;if(!t||t===gp.me)return null;const o=gp.S[t],m=gp.ghost[t];if(!o||!m||o.h!==hole.idx||(o.done&&!lg)||!gp.here[t])return null;if(lg){const tp=camP?camP.clone():null;if(tp)return{pid:t,tp,tl:new v3(m.position.x,m.position.y,m.position.z)};}
  const mv=o.fly&&Date.now()-o.fly<900,gx=m.position.x,gz=m.position.z;let dx=hole.cup.x-o.rx,dz=hole.cup.z-o.rz;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;const putt=d<30;
  if(mv){const tx=gx-o.rx,tz=gz-o.rz,l=Math.hypot(tx,tz);if(l>3){dx=tx/l;dz=tz/l;}}
  let tp,tl;if(mv&&!putt){tp=new v3(gx-dx*13,0,gz-dz*13);tp.y=Math.max(hole.H(tp.x,tp.z)+2.2,m.position.y*.75+4);tl=new v3(gx,m.position.y,gz);}
  else if(putt){tp=new v3(o.rx-dx*5.5,0,o.rz-dz*5.5);tp.y=hole.H(tp.x,tp.z)+2.4;tl=mv?new v3(gx,m.position.y,gz):new v3(o.rx+dx*Math.min(14,d+2),hole.H(o.rx,o.rz),o.rz+dz*Math.min(14,d+2));}
  else{tp=new v3(o.rx-dx*8.5,0,o.rz-dz*8.5);tp.y=Math.max(hole.H(tp.x,tp.z)+1.4,hole.H(o.rx,o.rz)+3.1);tl=new v3(o.rx+dx*45,hole.H(o.rx,o.rz)+1.5,o.rz+dz*45);}
- return{tp,tl};}
-function gpEnd(){if(!gp)return;try{gp.rt&&gp.rt.say('bye',{pid:gp.me});}catch(e){}const G=gp;setTimeout(()=>{try{G.rt&&G.rt.close();}catch(e){}},300);for(const k in G.ghost){try{scene.remove(G.ghost[k]);}catch(e){}}gp=null;const e=$('gpBar');if(e)e.classList.remove('show');}
+ return{pid:t,tp,tl};}
+function gpEnd(){if(!gp)return;try{gp.rt&&gp.rt.say('bye',{pid:gp.me});}catch(e){}const G=gp;setTimeout(()=>{try{G.rt&&G.rt.close();}catch(e){}},300);for(const k in G.ghost){try{scene.remove(G.ghost[k]);}catch(e){}}for(const k in (G.av||{})){try{scene.remove(G.av[k].g);}catch(e){}}gp=null;const e=$('gpBar');if(e)e.classList.remove('show');}
 async function pubRetry(){if(!SB)return;for(const rd of store.rounds)if((rd.pub===0||rd.pub===2)&&Date.now()-rd.date<14*864e5)await pubPost(rd);}
 
 const clean=o=>{const c=Object.assign({},o);delete c.pending;return c;};
@@ -516,7 +524,7 @@ const spinLbl=v=>v>=8300?'High':v>=6000?'Medium':v>=3800?'Low':'Very low';
 // The scorecard's handicap ranking: the No. 1 handicap hole plays tightest and No. 18 most forgiving.
 function hcpK(){const h=COURSE.hcp&&hole?COURSE.hcp[hole.idx]:0;return h?1+(9.5-h)/8.5*DIFFP.hk:1;}
 let pend=null;
-function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
+function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};if(gp&&gp.rt)gp.rt.say('w',{pid:gp.me});$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
 function fireNow(p,err){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax();strokes++;$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';
  const over=p>1?(p-1)*8:0,dk=SIMDET?0:({easy:.8,std:1,tour:1.25}[DF()]||1)*hcpK();err+=(SIMDET?0:1)*(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
@@ -621,8 +629,8 @@ function render(dt){
  else if(reading){const g=hole.green,gx=(g.x0+g.x1)/2,gz=(g.z0+g.z1)/2,r=Math.max(g.x1-g.x0,g.z1-g.z0)/2;let dx=gx-ball.x,dz=gz-ball.z;const l=Math.hypot(dx,dz);if(l<3){dx=fx;dz=fz;}else{dx/=l;dz/=l;}
   tp=new v3(gx-dx*(r*.9+9),hole.H(gx,gz)+r*.95+7,gz-dz*(r*.9+9));tl=new v3(gx,hole.H(gx,gz),gz);}
  else{const back=putt?5.5:8.5;tp=new v3(ball.x-fx*back,0,ball.z-fz*back);tp.y=Math.max(hole.H(tp.x,tp.z)+1.4,ball.y+(putt?2.3:3.1));const look=putt?Math.min(14,pinD+2):45;tl=new v3(ball.x+fx*look,ball.y+(putt?0:1.5),ball.z+fz*look);}
- {const w=gpWatch();if(w){tp=w.tp;tl=w.tl;}}
- if(!camP){camP=tp.clone();camL=tl.clone();}else{const k=1-Math.exp(-dt*(st==='fly'?3.2:6));camP.lerp(tp,k);camL.lerp(tl,1-Math.exp(-dt*9));}
+ let gpW=false;{const w=gpWatch();if(w){tp=w.tp;tl=w.tl;gpW=true;}}
+ if(!camP){camP=tp.clone();camL=tl.clone();}else{const k=1-Math.exp(-dt*(gpW?2.3:st==='fly'?3.2:6));camP.lerp(tp,k);camL.lerp(tl,1-Math.exp(-dt*(gpW?5:9)));}
  cam.position.copy(camP);cam.lookAt(camL);skyM.position.set(camP.x,camP.y-60,camP.z);
  {const ah=moving?0:85,sx=Math.round((ball.x+fx*ah)/4)*4,sz=Math.round((ball.z+fz*ah)/4)*4;sunL.target.position.set(sx,ball.y,sz);sunL.position.set(sx-190,ball.y+250,sz-140);sunL.target.updateMatrixWorld();}
  const cd=cam.position.distanceTo(new v3(ball.x,ball.y,ball.z)),bs=Math.max(.045,cd*.0042);ballM.scale.setScalar(bs);ballM.position.set(ball.x,ball.y+bs*.9,ball.z);ballM.visible=st!=='holed';gpFrame();
@@ -856,7 +864,7 @@ function avInit(){
 function avFrame(dt){
  if(!av||!hole)return;const u=av.g.userData,putt=CLUBS[club].putt||(shot&&shot.putt),A=putt?.38:2.25;let tg=0;
  if(st==='aim'||st==='m1'||st==='m2'||st==='swing'){const fx=-Math.cos(aim),fz=Math.sin(aim),ry=Math.atan2(fx,fz),c=Math.cos(ry),s=Math.sin(ry),ox=av.off.x*c+av.off.z*s,oz=-av.off.x*s+av.off.z*c,x=ball.x-ox,z=ball.z-oz;
-  av.g.position.set(x,hole.H(x,z),z);av.g.rotation.y=ry;av.fol=-1;av.g.visible=!fly&&!reading;
+  av.g.position.set(x,hole.H(x,z),z);av.g.rotation.y=ry;av.fol=-1;av.g.visible=!fly&&!reading&&!(gp&&gp.watchPid);
   if(st==='swing'&&pend){const pw=Math.max(.25,Math.min(1,pend.p)),T1=putt?.42:.62,T2=putt?.2:.2,B=A*(putt?pw:.45+.55*pw);pend.t+=dt;
    if(pend.t<T1){const k=pend.t/T1;av.th=-B*(1-(1-k)*(1-k));}else if(pend.t<T1+T2){const k=(pend.t-T1)/T2;av.th=-B*(1-k*k);}else{const q=pend;pend=null;av.th=0;fireNow(q.p,q.err);}}
   else av.th+=(0-av.th)*Math.min(1,dt*18);}
