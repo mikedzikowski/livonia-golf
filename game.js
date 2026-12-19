@@ -138,31 +138,31 @@ function rtJoin(topic,key,meta,on){const ws=new WebSocket(SB.u.replace('https','
  return{say:(event,payload)=>send('broadcast',{type:'broadcast',event,payload:payload||{}}),track:m2=>send('presence',{type:'presence',event:'track',payload:m2}),close:()=>{clearInterval(hb);ws.onclose=null;try{ws.close();}catch(e){}}};}
 function roomConn(id,g,meta){return rtJoin('tee-'+id,g.pid,meta(),(ev,p)=>{const G=gp&&gp.id===id?gp:room&&room.id===id?room:null;if(!G)return;const put=o=>{for(const k in o){const ms=o[k]&&o[k].metas;if(ms&&ms.length)G.here[k]=ms[ms.length-1];}};
   if(ev==='joined'){G.status='';if(G===gp)gpHello();}else if(ev==='closed'){if(G===gp){G.down=true;setTimeout(()=>{if(gp===G&&G.down)gpReconnect();},2500);}else G.status='Lost the connection. Close and reopen the waiting room.';}else if(ev==='state'){G.here={};put(p);}else if(ev==='diff'){for(const k in (p.leaves||{}))if(!(p.joins&&p.joins[k]))delete G.here[k];put(p.joins||{});}else if(ev==='msg'){if(G===gp)gpMsg(p.event,p.payload||{});else if(p.event==='start'){startTee(id);return;}}if(G===room)roomUI();});}
-function openRoom(id){const g=meG();if(!g||!g.pid)return;closeRoom();room={id,here:{},ready:false,status:'Connecting…'};const meta=()=>({name:g.name,ready:room?room.ready:true});
+function openRoom(id){const g=meG();if(!g||!g.pid)return;closeRoom();room={id,here:{},ready:false,status:'Connecting…'};const meta=()=>({name:g.name,ready:room?room.ready:true,v:BUILD});
  room.rt=roomConn(id,g,meta);room.meta=meta;$('room').classList.add('show');roomUI();ttPull(true);room.iv=setInterval(()=>ttPull(true),20e3);}
 function closeRoom(keep){if(!room)return;clearInterval(room.iv);if(room.rt&&!keep)room.rt.close();room=null;$('room').classList.remove('show');}
 function roomUI(){if(!room)return;const t=(TT.rows||[]).find(x=>x.id===room.id),p=$('roomPaper'),g=meG();p.textContent='';const mk=(txt,cls,fn)=>{const b=elx('button',cls,txt);b.type='button';b.onclick=fn;return b;};
  if(!t){p.append(elx('h2','','Waiting room'),elx('p','',TT.rows?'This tee time was cancelled.':'Loading…'),mk('Close','btn alt',closeRoom));return;}
  const ps=(t.tee_players||[]).slice().sort((a,b)=>a.joined_at<b.joined_at?-1:1),host=g&&g.pid===t.host;
  p.append(elx('h2','','Waiting room'),elx('p','',ttWhen(t.at)+' · '+ttDesc(t)));
- for(const q of ps){const h=room.here[q.player_id],row=elx('div','who'),b=elx('b','',q.name+(q.player_id===t.host?' (host)':''));row.append(b,elx('span',h&&h.ready?'rdy':'',h?(h.ready?'Ready':'Here'):'Not here yet'));p.append(row);}
+ for(const q of ps){const h=room.here[q.player_id],row=elx('div','who'),b=elx('b','',q.name+(q.player_id===t.host?' (host)':''));row.append(b,elx('span',h&&h.ready&&(h.v||0)>=BUILD?'rdy':'',h?((h.v||0)<BUILD?'Needs to reload the page':h.ready?'Ready':'Here'):'Not here yet'));p.append(row);}
  if(room.status)p.append(elx('p','',room.status));
  if(t.started_at&&Date.now()-new Date(t.started_at)<4*3600e3){p.append(elx('p','','The round has started.'),mk('Tee off','btn',()=>startTee(t.id)));}
- else{p.append(mk(room.ready?'I’m not ready':'I’m ready','btn',()=>{room.ready=!room.ready;room.rt.track(room.meta());room.here[g.pid]=room.meta();roomUI();}));
+ else{p.append(mk(room.ready?'I’m not ready':'I’m ready','btn',()=>{room.ready=!room.ready;room.rt.track(room.meta());room.here[g.pid]=room.meta();roomUI();}));{const old=ps.filter(q=>room.here[q.player_id]&&(room.here[q.player_id].v||0)<BUILD).map(q=>q.name);if(old.length)p.append(elx('p','',old.join(', ')+' '+(old.length>1?'are':'is')+' on an older version. Ask them to reload the page before you start, or you won’t see each other.'));}
   if(host)p.append(mk('Start the round for everyone','btn',async()=>{try{await ttCall('start_tee_time',{p_tee:t.id});}catch(e){room.status=ttErr(e);roomUI();return;}room.rt.say('start',{});startTee(t.id);}));
   else p.append(elx('p','','The host starts the round. Your phone will tee off with everyone else.'));}
  p.append(mk('Invite','btn alt',()=>ttShare(t)),mk('Leave the waiting room','btn alt',closeRoom));}
 // Everyone tees off on the same course, tees and swing setting. Each golfer plays their own ball for now.
 function startTee(id){const t=(TT.rows||[]).find(x=>x.id===id),g=meG();if(!t||!g){closeRoom();return;}const c=COURSES.find(x=>x.id===t.course);if(!c){closeRoom();return;}
  const ps=(t.tee_players||[]).slice().sort((a,b)=>a.joined_at<b.joined_at?-1:1);gpEnd();gp={id,me:g.pid,g,order:ps.map(p=>p.player_id),names:Object.fromEntries(ps.map(p=>[p.player_id,p.name])),S:{},here:room&&room.id===id?room.here:{},ghost:{},rt:room&&room.id===id?room.rt:null,turn:null,since:Date.now(),lastP:0};
- closeRoom(true);if(!gp.rt)gp.rt=roomConn(id,g,()=>({name:g.name,ready:true}));
+ closeRoom(true);if(!gp.rt)gp.rt=roomConn(id,g,()=>({name:g.name,ready:true,v:BUILD}));
  COURSE=c;store.course=c.id;store.tee=t.tee;store.diff=t.diff;store.len=t.label;store.start=0;store.one=false;store.cur=null;save();renderHome();const G=gp;$('playBtn').click();gp=G;setTimeout(gpHello,600);}
 // ---- Group play: one ball each, taking turns. Farthest from the hole plays next; everyone moves to the next hole together.
-let gp=null;const GPC=[0xf2c230,0x6fc3ff,0xff8a5c,0xc79bff];
+const BUILD=4;let gp=null;const GPC=[0xf2c230,0x6fc3ff,0xff8a5c,0xc79bff];
 function gpMine(){return{pid:gp.me,h:hole?hole.idx:-1,n:st==='holed'?(store.cur&&store.cur.scores.length?store.cur.scores[store.cur.scores.length-1]:strokes):strokes,d:hole?+pinDist().toFixed(1):0,done:st==='holed',x:+ball.x.toFixed(1),y:+ball.y.toFixed(1),z:+ball.z.toFixed(1)};}
-function gpSend(){if(!gp||!gp.rt||!hole||tour)return;gp.rt.say('s',gpMine());gpUI();}
+function gpSend(){if(!gp||!gp.rt||!hole||tour)return;gp.rt.say('s',gpMine());gpUI();setTimeout(gpUI,60);}
 function gpHello(){if(!gp||!gp.rt)return;gp.down=false;gp.rt.say('hello',{pid:gp.me});gpSend();}
-function gpReconnect(){if(!gp)return;try{gp.rt&&gp.rt.close();}catch(e){}gp.rt=roomConn(gp.id,gp.g,()=>({name:gp.g.name,ready:true}));}
+function gpReconnect(){if(!gp)return;try{gp.rt&&gp.rt.close();}catch(e){}gp.rt=roomConn(gp.id,gp.g,()=>({name:gp.g.name,ready:true,v:BUILD}));}
 function gpMsg(ev,p){if(!gp||!p||p.pid===gp.me)return;if(ev==='hello')gpSend();else if(ev==='s'){gp.S[p.pid]=Object.assign({t:Date.now()},p);gpGhost(p.pid,p);}else if(ev==='p'){const o=gp.S[p.pid];if(o){o.x=p.x;o.y=p.y;o.z=p.z;o.fly=Date.now();}gpGhost(p.pid,p);}else if(ev==='bye'){delete gp.S[p.pid];delete gp.here[p.pid];gpGhost(p.pid,null);}gpUI();}
 function gpGhost(pid,p){if(!scene)return;let m=gp.ghost[pid];if(!p){if(m)m.visible=false;return;}if(!m){m=gp.ghost[pid]=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshLambertMaterial({color:GPC[Math.max(0,gp.order.indexOf(pid))%4],emissive:0x222222}));m.position.set(p.x,p.y,p.z);scene.add(m);}m.userData.p=[p.x,p.y,p.z];}
 function gpOthers(){return gp.order.filter(p=>p!==gp.me&&gp.S[p]&&gp.here[p]);}
@@ -171,11 +171,11 @@ function gpTurn(){if(!gp||!hole)return null;const h=hole.idx,c=[];if(st!=='holed
 function gpAllDone(){if(!gp||!hole)return true;return gpOthers().every(p=>{const o=gp.S[p];return o.h>hole.idx||(o.h===hole.idx&&o.done);});}
 function gpHonors(){if(!gp||!hole)return;const h=hole.idx,sc=p=>p===gp.me?(store.cur.scores[store.cur.scores.length-1]||99):(gp.S[p]&&gp.S[p].h===h&&gp.S[p].done?gp.S[p].n:99),o=gp.order.slice();gp.order=o.map((p,i)=>[p,i]).sort((a,b)=>sc(a[0])-sc(b[0])||a[1]-b[1]).map(x=>x[0]);}
 function gpMayHit(){if(!gp||tour)return true;const t=gpTurn();if(t!==gp.turn){gp.turn=t;gp.since=Date.now();}if(!t||t===gp.me)return true;if(Date.now()-gp.since>75e3)return true;toast((gp.names[t]||'Partner')+' is away',1400);return false;}
-function gpUI(){const e=$('gpBar');if(!e)return;if(!gp||!running||!hole||tour||mode==='bar'){e.classList.remove('show');return;}const t=gpTurn();if(t!==gp.turn){gp.turn=t;gp.since=Date.now();if(t===gp.me&&st==='aim'&&navigator.vibrate)try{navigator.vibrate(60);}catch(_){}}
- const mine=!t||t===gp.me,late=!mine&&Date.now()-gp.since>75e3;e.textContent='';e.className='show'+(mine?' me':'');
- e.append(elx('b','',st==='holed'?(gpAllDone()?'Hole complete':'Waiting for the group'):mine?'Your shot':(gp.names[t]||'Partner')+' to play'+(late?' · you can play on':'')));
- const rows=gp.order.filter(p=>p===gp.me||(gp.S[p]&&gp.here[p])).map(p=>{const s=p===gp.me?gpMine():gp.S[p],nm=p===gp.me?'You':gp.names[p];return nm+': '+(s.h!==hole.idx?'hole '+(s.h+1):s.done?'in for '+s.n:(s.n?'lying '+s.n+', ':'on the tee, ')+Math.round(s.d)+' yd');});
- const gone=gp.order.filter(p=>p!==gp.me&&!(gp.S[p]&&gp.here[p])).map(p=>gp.names[p]);e.append(document.createTextNode(rows.join(' · ')+(gone.length?' · not connected: '+gone.join(', '):'')+(gp.down?' · reconnecting…':'')));}
+function gpUI(){const e=$('gpBar'),sw=$('swing');if(!e)return;if(!gp||!running||!hole||tour||mode==='bar'){e.classList.remove('show');if(sw)sw.classList.remove('wait');return;}const t=gpTurn(),was=gp.turn;if(t!==was){gp.turn=t;gp.since=Date.now();if(st==='aim'&&was!==null){if(t===gp.me){toast('Your shot',1300);if(navigator.vibrate)try{navigator.vibrate(60);}catch(_){}}else if(t)toast((gp.names[t]||'Partner')+' to play',1300);}}
+ const mine=!t||t===gp.me,late=!mine&&Date.now()-gp.since>75e3;
+ if(sw&&st==='aim'){sw.classList.toggle('wait',!mine&&!late);sw.textContent=mine?'Tap to swing':late?'Tap to play on':(gp.names[t]||'Partner')+' to play';}else if(sw)sw.classList.remove('wait');
+ e.textContent='';const others=gp.order.filter(p=>p!==gp.me);for(const p of others){const s=gp.S[p],on=!!(s&&gp.here[p]),d=elx('div',on?'':'off'),dot=document.createElement('i');dot.style.background='#'+GPC[Math.max(0,gp.order.indexOf(p))%4].toString(16).padStart(6,'0');d.append(dot,document.createTextNode(gp.names[p]+' · '+(!on?(s?'offline':'connecting…'):s.h!==hole.idx?'hole '+(s.h+1):s.done?'in for '+s.n:(s.n?'lying '+s.n+' · ':'on the tee · ')+Math.round(s.d)+' yd')));e.append(d);}
+ if(gp.down)e.append(elx('div','off','Reconnecting…'));e.className=others.length||gp.down?'show':'';}
 function gpFrame(){if(!gp||!hole)return;const now=performance.now();if((st==='fly'||st==='roll')&&now-gp.lastP>130&&gp.rt){gp.lastP=now;gp.rt.say('p',{pid:gp.me,x:+ball.x.toFixed(1),y:+ball.y.toFixed(1),z:+ball.z.toFixed(1)});}
  for(const pid in gp.ghost){const m=gp.ghost[pid],o=gp.S[pid],u=m.userData.p;m.visible=!!(o&&u&&o.h===hole.idx&&!o.done&&gp.here[pid]);if(!m.visible)continue;const k=.35;m.position.x+=(u[0]-m.position.x)*k;m.position.z+=(u[2]-m.position.z)*k;const bs=Math.max(.05,cam.position.distanceTo(m.position)*.0046);m.scale.setScalar(bs);m.position.y+=(u[1]+bs*.9-m.position.y)*k;}
  if(now-(gp.uiT||0)>1000){gp.uiT=now;gpUI();}}
