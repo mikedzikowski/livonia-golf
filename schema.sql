@@ -1,0 +1,72 @@
+create table if not exists public.players(
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  name_key text not null unique,
+  token_hash text not null,
+  user_id uuid,
+  created_at timestamptz not null default now());
+create table if not exists public.rounds(
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid not null references public.players(id) on delete cascade,
+  name text not null,
+  course text not null,
+  label text not null,
+  tee text not null default 'g',
+  diff text not null default 'std',
+  rules int not null default 2,
+  scores jsonb not null,
+  total int not null,
+  to_par int not null,
+  created_at timestamptz not null default now());
+create index if not exists rounds_board on public.rounds(course,label,to_par,created_at);
+alter table public.players enable row level security;
+alter table public.rounds enable row level security;
+drop policy if exists rounds_read on public.rounds;
+create policy rounds_read on public.rounds for select using (true);
+revoke all on public.players from anon, authenticated;
+revoke all on public.rounds from anon, authenticated;
+grant select on public.rounds to anon, authenticated;
+
+create or replace function public.register_player(p_name text, p_token text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare nm text := btrim(regexp_replace(coalesce(p_name,''), '\s+', ' ', 'g'));
+  k text := lower(nm); h text; r public.players;
+begin
+  if length(nm) < 2 or length(nm) > 20 or nm !~ '^[A-Za-z0-9 .''_-]+$' then raise exception 'bad_name'; end if;
+  if p_token is null or length(p_token) < 24 or length(p_token) > 128 then raise exception 'bad_token'; end if;
+  h := encode(sha256(convert_to(p_token,'utf8')),'hex');
+  select * into r from public.players where name_key = k;
+  if found then
+    if r.token_hash = h then return r.id; end if;
+    raise exception 'name_taken';
+  end if;
+  if (select count(*) from public.players where created_at > now() - interval '1 hour') > 200 then raise exception 'busy'; end if;
+  insert into public.players(name,name_key,token_hash) values (nm,k,h) returning * into r;
+  return r.id;
+end $$;
+
+create or replace function public.post_round(p_player uuid, p_token text, p_course text, p_label text, p_tee text, p_diff text, p_rules int, p_scores jsonb, p_to_par int) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare r public.players; n int; tot int; rid uuid;
+begin
+  select * into r from public.players where id = p_player;
+  if not found or r.token_hash <> encode(sha256(convert_to(coalesce(p_token,''),'utf8')),'hex') then raise exception 'not_allowed'; end if;
+  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare') then raise exception 'bad_course'; end if;
+  if p_label not in ('18','F9','B9') and p_label !~ '^[0-9]{1,2}-[0-9]{1,2}$' then raise exception 'bad_label'; end if;
+  if p_tee not in ('g','w','r') or p_diff not in ('easy','std','tour') then raise exception 'bad_setup'; end if;
+  if jsonb_typeof(p_scores) <> 'array' then raise exception 'bad_scores'; end if;
+  n := jsonb_array_length(p_scores);
+  if n < 1 or n > 18 then raise exception 'bad_scores'; end if;
+  if exists (select 1 from jsonb_array_elements(p_scores) e where jsonb_typeof(e) <> 'number' or (e::text)::numeric <> floor((e::text)::numeric) or (e::text)::numeric < 1 or (e::text)::numeric > 20) then raise exception 'bad_scores'; end if;
+  select sum((e::text)::int) into tot from jsonb_array_elements(p_scores) e;
+  if p_to_par < -n*2 or p_to_par > n*17 then raise exception 'bad_scores'; end if;
+  if (select count(*) from public.rounds where player_id = r.id and created_at > now() - interval '1 day') >= 40 then raise exception 'too_many'; end if;
+  insert into public.rounds(player_id,name,course,label,tee,diff,rules,scores,total,to_par)
+    values (r.id,r.name,p_course,p_label,p_tee,p_diff,coalesce(p_rules,2),p_scores,tot,p_to_par) returning id into rid;
+  return rid;
+end $$;
+revoke all on function public.register_player(text,text) from public;
+revoke all on function public.post_round(uuid,text,text,text,text,text,int,jsonb,int) from public;
+grant execute on function public.register_player(text,text) to anon, authenticated;
+grant execute on function public.post_round(uuid,text,text,text,text,text,int,jsonb,int) to anon, authenticated;
+notify pgrst, 'reload schema';
