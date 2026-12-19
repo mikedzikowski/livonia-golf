@@ -137,7 +137,7 @@ function rtJoin(topic,key,meta,on){const ws=new WebSocket(SB.u.replace('https','
  ws.onclose=()=>{clearInterval(hb);on('closed');};ws.onerror=()=>{};
  return{say:(event,payload)=>send('broadcast',{type:'broadcast',event,payload:payload||{}}),track:m2=>send('presence',{type:'presence',event:'track',payload:m2}),close:()=>{clearInterval(hb);ws.onclose=null;try{ws.close();}catch(e){}}};}
 function roomConn(id,g,meta){return rtJoin('tee-'+id,g.pid,meta(),(ev,p)=>{const G=gp&&gp.id===id?gp:room&&room.id===id?room:null;if(!G)return;const put=o=>{for(const k in o){const ms=o[k]&&o[k].metas;if(ms&&ms.length)G.here[k]=ms[ms.length-1];}};
-  if(ev==='joined'){G.status='';if(G===gp)gpHello();}else if(ev==='closed'){if(G===gp){G.down=true;setTimeout(()=>{if(gp===G&&G.down)gpReconnect();},2500);}else G.status='Lost the connection. Close and reopen the waiting room.';}else if(ev==='state'){G.here={};put(p);}else if(ev==='diff'){for(const k in (p.leaves||{}))if(!(p.joins&&p.joins[k]))delete G.here[k];put(p.joins||{});}else if(ev==='msg'){if(G===gp)gpMsg(p.event,p.payload||{});else if(p.event==='start'){startTee(id);return;}}if(G===room)roomUI();});}
+  if(ev==='joined'){G.status='';if(G===gp)gpHello();}else if(ev==='closed'){if(G===gp){G.down=true;setTimeout(()=>{if(gp===G&&G.down)gpReconnect();},2500);}else G.status='Lost the connection. Close and reopen the waiting room.';}else if(ev==='state'){const keep={};if(G===gp)for(const b of gp.bots||[])keep[b.pid]=G.here[b.pid]||{};G.here=keep;put(p);}else if(ev==='diff'){for(const k in (p.leaves||{}))if(!(p.joins&&p.joins[k]))delete G.here[k];put(p.joins||{});}else if(ev==='msg'){if(G===gp)gpMsg(p.event,p.payload||{});else if(p.event==='start'){startTee(id);return;}}if(G===room)roomUI();});}
 function openRoom(id){const g=meG();if(!g||!g.pid)return;closeRoom();room={id,here:{},ready:false,status:'Connecting…'};const meta=()=>({name:g.name,ready:room?room.ready:true,v:BUILD});
  room.rt=roomConn(id,g,meta);room.meta=meta;$('room').classList.add('show');roomUI();ttPull(true);room.iv=setInterval(()=>ttPull(true),20e3);}
 function closeRoom(keep){if(!room)return;clearInterval(room.iv);if(room.rt&&!keep)room.rt.close();room=null;$('room').classList.remove('show');}
@@ -145,25 +145,28 @@ function roomUI(){if(!room)return;const t=(TT.rows||[]).find(x=>x.id===room.id),
  if(!t){p.append(elx('h2','','Waiting room'),elx('p','',TT.rows?'This tee time was cancelled.':'Loading…'),mk('Close','btn alt',closeRoom));return;}
  const ps=(t.tee_players||[]).slice().sort((a,b)=>a.joined_at<b.joined_at?-1:1),host=g&&g.pid===t.host;
  p.append(elx('h2','','Waiting room'),elx('p','',ttWhen(t.at)+' · '+ttDesc(t)));
+ for(let k=0;k<(room.bots||0);k++){const row=elx('div','who');row.append(elx('b','',BOTN[k]),elx('span','rdy','Practice partner · this phone only'));p._bots=p._bots||[];p._bots.push(row);}
  for(const q of ps){const h=room.here[q.player_id],row=elx('div','who'),b=elx('b','',q.name+(q.player_id===t.host?' (host)':''));row.append(b,elx('span',h&&h.ready&&(h.v||0)>=BUILD?'rdy':'',h?((h.v||0)<BUILD?'Needs to reload the page':h.ready?'Ready':'Here'):'Not here yet'));p.append(row);}
+ if(p._bots){for(const r2 of p._bots)p.append(r2);p._bots=null;}
  if(room.status)p.append(elx('p','',room.status));
  if(t.started_at&&Date.now()-new Date(t.started_at)<4*3600e3){p.append(elx('p','','The round has started.'),mk('Tee off','btn',()=>startTee(t.id)));}
  else{p.append(mk(room.ready?'I’m not ready':'I’m ready','btn',()=>{room.ready=!room.ready;room.rt.track(room.meta());room.here[g.pid]=room.meta();roomUI();}));{const old=ps.filter(q=>room.here[q.player_id]&&(room.here[q.player_id].v||0)<BUILD).map(q=>q.name);if(old.length)p.append(elx('p','',old.join(', ')+' '+(old.length>1?'are':'is')+' on an older version. Ask them to reload the page before you start, or you won’t see each other.'));}
+  if(host&&ps.length+(room.bots||0)<4)p.append(mk('Add a practice partner (bot)','btn alt',()=>{room.bots=(room.bots||0)+1;roomUI();}));
   if(host)p.append(mk('Start the round for everyone','btn',async()=>{try{await ttCall('start_tee_time',{p_tee:t.id});}catch(e){room.status=ttErr(e);roomUI();return;}room.rt.say('start',{});startTee(t.id);}));
   else p.append(elx('p','','The host starts the round. Your phone will tee off with everyone else.'));}
  p.append(mk('Invite','btn alt',()=>ttShare(t)),mk('Leave the waiting room','btn alt',closeRoom));}
 // Everyone tees off on the same course, tees and swing setting. Each golfer plays their own ball for now.
 function startTee(id){const t=(TT.rows||[]).find(x=>x.id===id),g=meG();if(!t||!g){closeRoom();return;}const c=COURSES.find(x=>x.id===t.course);if(!c){closeRoom();return;}
- const ps=(t.tee_players||[]).slice().sort((a,b)=>a.joined_at<b.joined_at?-1:1);gpEnd();gp={id,me:g.pid,g,order:ps.map(p=>p.player_id),names:Object.fromEntries(ps.map(p=>[p.player_id,p.name])),S:{},here:room&&room.id===id?room.here:{},ghost:{},rt:room&&room.id===id?room.rt:null,turn:null,since:Date.now(),lastP:0};
+ const ps=(t.tee_players||[]).slice().sort((a,b)=>a.joined_at<b.joined_at?-1:1);gpEnd();gp={id,me:g.pid,g,order:ps.map(p=>p.player_id),names:Object.fromEntries(ps.map(p=>[p.player_id,p.name])),S:{},here:room&&room.id===id?room.here:{},ghost:{},rt:room&&room.id===id?room.rt:null,turn:null,since:Date.now(),lastP:0,bots:[]};for(let k=0;k<((room&&room.id===id&&room.bots)||0);k++){const pid='bot'+(k+1);gp.bots.push({pid,max:[205,235,220][k],busy:0});gp.order.push(pid);gp.names[pid]=BOTN[k];gp.here[pid]={name:BOTN[k]};}
  closeRoom(true);if(!gp.rt)gp.rt=roomConn(id,g,()=>({name:g.name,ready:true,v:BUILD}));
  COURSE=c;store.course=c.id;store.tee=t.tee;store.diff=t.diff;store.len=t.label;store.start=0;store.one=false;store.cur=null;save();renderHome();const G=gp;$('playBtn').click();gp=G;setTimeout(gpHello,600);}
 // ---- Group play: one ball each, taking turns. Farthest from the hole plays next; everyone moves to the next hole together.
 const BUILD=4;let gp=null;const GPC=[0xf2c230,0x6fc3ff,0xff8a5c,0xc79bff];
 function gpMine(){return{pid:gp.me,h:hole?hole.idx:-1,n:st==='holed'?(store.cur&&store.cur.scores.length?store.cur.scores[store.cur.scores.length-1]:strokes):strokes,d:hole?+pinDist().toFixed(1):0,done:st==='holed',x:+ball.x.toFixed(1),y:+ball.y.toFixed(1),z:+ball.z.toFixed(1)};}
-function gpSend(){if(!gp||!gp.rt||!hole||tour)return;gp.rt.say('s',gpMine());gpUI();setTimeout(gpUI,60);}
+function gpSend(){if(gp&&hole&&strokes===0&&st!=='holed')gp.tee={h:hole.idx,x:ball.x,y:ball.y,z:ball.z};if(!gp||!gp.rt||!hole||tour)return;gp.rt.say('s',gpMine());gpUI();setTimeout(gpUI,60);}
 function gpHello(){if(!gp||!gp.rt)return;gp.down=false;gp.rt.say('hello',{pid:gp.me});gpSend();}
 function gpReconnect(){if(!gp)return;try{gp.rt&&gp.rt.close();}catch(e){}gp.rt=roomConn(gp.id,gp.g,()=>({name:gp.g.name,ready:true,v:BUILD}));}
-function gpMsg(ev,p){if(!gp||!p||p.pid===gp.me)return;if(ev==='hello')gpSend();else if(ev==='s'){gp.S[p.pid]=Object.assign({t:Date.now()},p);gpGhost(p.pid,p);}else if(ev==='p'){const o=gp.S[p.pid];if(o){o.x=p.x;o.y=p.y;o.z=p.z;o.fly=Date.now();}gpGhost(p.pid,p);}else if(ev==='bye'){delete gp.S[p.pid];delete gp.here[p.pid];gpGhost(p.pid,null);}gpUI();}
+function gpMsg(ev,p){if(!gp||!p||p.pid===gp.me)return;if(p.pid===gp.turn)gp.since=Date.now();if(ev==='hello')gpSend();else if(ev==='s'){gp.S[p.pid]=Object.assign({t:Date.now()},p);gpGhost(p.pid,p);}else if(ev==='p'){const o=gp.S[p.pid];if(o){o.x=p.x;o.y=p.y;o.z=p.z;o.fly=Date.now();}gpGhost(p.pid,p);}else if(ev==='bye'){delete gp.S[p.pid];delete gp.here[p.pid];gpGhost(p.pid,null);}gpUI();}
 function gpGhost(pid,p){if(!scene)return;let m=gp.ghost[pid];if(!p){if(m)m.visible=false;return;}if(!m){m=gp.ghost[pid]=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshLambertMaterial({color:GPC[Math.max(0,gp.order.indexOf(pid))%4],emissive:0x222222}));m.position.set(p.x,p.y,p.z);scene.add(m);}m.userData.p=[p.x,p.y,p.z];}
 function gpOthers(){return gp.order.filter(p=>p!==gp.me&&gp.S[p]&&gp.here[p]);}
 // Whose turn on the hole I am on: among those not holed out, the ball farthest from the hole; ties go by the order on the tee.
@@ -178,7 +181,18 @@ function gpUI(){const e=$('gpBar'),sw=$('swing');if(!e)return;if(!gp||!running||
  if(gp.down)e.append(elx('div','off','Reconnecting…'));e.className=others.length||gp.down?'show':'';}
 function gpFrame(){if(!gp||!hole)return;const now=performance.now();if((st==='fly'||st==='roll')&&now-gp.lastP>130&&gp.rt){gp.lastP=now;gp.rt.say('p',{pid:gp.me,x:+ball.x.toFixed(1),y:+ball.y.toFixed(1),z:+ball.z.toFixed(1)});}
  for(const pid in gp.ghost){const m=gp.ghost[pid],o=gp.S[pid],u=m.userData.p;m.visible=!!(o&&u&&o.h===hole.idx&&!o.done&&gp.here[pid]);if(!m.visible)continue;const k=.35;m.position.x+=(u[0]-m.position.x)*k;m.position.z+=(u[2]-m.position.z)*k;const bs=Math.max(.05,cam.position.distanceTo(m.position)*.0046);m.scale.setScalar(bs);m.position.y+=(u[1]+bs*.9-m.position.y)*k;}
- if(now-(gp.uiT||0)>1000){gp.uiT=now;gpUI();}}
+ if(now-(gp.uiT||0)>1000){gp.uiT=now;gpUI();}gpBots();}
+function gpBotTick(){}
+// Practice partners: simulated golfers that live only on this phone, so group play can be tried alone.
+const BOTN=['Bot Bogey','Bot Birdie','Bot Par'];
+function gpBots(){if(!gp||!gp.bots||!hole||tour)return;const now=Date.now();for(const b of gp.bots){let s=gp.S[b.pid];
+  if((!s||s.h<hole.idx)&&gp.tee&&gp.tee.h===hole.idx){gpMsg('s',{pid:b.pid,h:hole.idx,n:0,d:+Math.hypot(hole.cup.x-gp.tee.x,hole.cup.z-gp.tee.z).toFixed(1),done:false,x:gp.tee.x+1.5*(gp.bots.indexOf(b)+1),y:gp.tee.y,z:gp.tee.z});b.busy=0;continue;}
+  if(!s||s.h!==hole.idx||s.done||b.busy)continue;if(gpTurn()!==b.pid||(st!=='aim'&&st!=='holed'))continue;
+  b.busy=1;setTimeout(()=>{if(!gp||!hole||!gp.S[b.pid]||gp.S[b.pid].h!==hole.idx){b.busy=0;return;}const o=gp.S[b.pid],dx=hole.cup.x-o.x,dz=hole.cup.z-o.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,r=Math.random;let go,side,holeIt=false;
+   if(d<1.4||(d<4&&r()<.6)||(d<10&&r()<.22)||o.n>=7){go=d;side=0;holeIt=true;}else if(d<30){go=d*(.86+r()*.22);side=(r()-.5)*d*.08;}else{go=Math.min(d,b.max)*(.84+r()*.2);side=(r()-.5)*go*.14;}
+   const tx=o.x+ux*go-uz*side,tz=o.z+uz*go+ux*side,putt=d<30,T=putt?1400+go*40:2200+go*9,t0=performance.now(),x0=o.x,z0=o.z,apex=putt?0:Math.min(34,go*.16);
+   const stepB=()=>{if(!gp||!hole||!gp.S[b.pid]){b.busy=0;return;}const u=Math.min(1,(performance.now()-t0)/T),e=putt?1-(1-u)*(1-u):u,x=x0+(tx-x0)*e,z=z0+(tz-z0)*e,y=hole.H(x,z)+4*apex*u*(1-u);gpMsg('p',{pid:b.pid,x,y,z});
+    if(u<1)return setTimeout(stepB,60);const nd=holeIt?0:Math.hypot(hole.cup.x-tx,hole.cup.z-tz);gpMsg('s',{pid:b.pid,h:hole.idx,n:o.n+1,d:+nd.toFixed(1),done:holeIt,x:tx,y:hole.H(tx,tz),z:tz});b.busy=0;};stepB();},1600+Math.random()*900);}}
 function gpEnd(){if(!gp)return;try{gp.rt&&gp.rt.say('bye',{pid:gp.me});}catch(e){}const G=gp;setTimeout(()=>{try{G.rt&&G.rt.close();}catch(e){}},300);for(const k in G.ghost){try{scene.remove(G.ghost[k]);}catch(e){}}gp=null;const e=$('gpBar');if(e)e.classList.remove('show');}
 async function pubRetry(){if(!SB)return;for(const rd of store.rounds)if((rd.pub===0||rd.pub===2)&&Date.now()-rd.date<14*864e5)await pubPost(rd);}
 
