@@ -1,1 +1,1 @@
-{"name": "livonia-golf-setup", "private": true, "dependencies": {"pg": "^8.11.3"}}
+{"name": "livonia-golf-setup", "private": true, "dependencies": {"pg": "^8.11.3", "ws": "^8.17.0"}}
