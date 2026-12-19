@@ -32,7 +32,7 @@ language plpgsql security definer set search_path = public as $$
 declare nm text := btrim(regexp_replace(coalesce(p_name,''), '\s+', ' ', 'g'));
   k text := lower(nm); h text; r public.players;
 begin
-  if length(nm) < 2 or length(nm) > 20 or nm !~ '^[A-Za-z0-9 .''_-]+$' then raise exception 'bad_name'; end if;
+  if length(nm) < 1 or length(nm) > 20 or nm !~ '^[A-Za-z0-9 .''_-]+$' then raise exception 'bad_name'; end if;
   if p_token is null or length(p_token) < 24 or length(p_token) > 128 then raise exception 'bad_token'; end if;
   h := encode(sha256(convert_to(p_token,'utf8')),'hex');
   select * into r from public.players where name_key = k;
