@@ -380,14 +380,28 @@ function atRest(first){
 }
 function clubMax(){return CLUBS[club].putt?maxPutt:CLUBS[club].c*(lie==='bunker'&&club>=9?.9:SURF[lie].lie);}
 const mPct=p=>((p+.12)/1.24*100)+'%';
+// (putt read helpers)
+// Putt read: roll the putt in the head, with no scatter, to find the pace that finishes about a foot past the hole and the line that holds.
+let PR=null,PRbusy=false,ptT=0,ptLast=0;
+function puttTry(a,p,rec){const sv={x:ball.x,y:ball.y,z:ball.z,st,strokes,lie,club,pinD,aim,shot,maxPutt,treeHit,S:SIM},mx=clubMax(),ux=(hole.cup.x-sv.x)/Math.max(.01,sv.pinD),uz=(hole.cup.z-sv.z)/Math.max(.01,sv.pinD);
+ SIM=SIMDET=SIMTRIAL=SIMNOCUP=true;shot={cn:'Putter',pw:p,fromX:ball.x,fromZ:ball.z,putt:true,la:0,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,spin:0,rpm:0};
+ const v=Math.sqrt(2*SURF.green.mu*G*p*mx);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';let k=0,cross=null,ex=ball.x,ez=ball.z;const pts=rec?[[ball.x,ball.z]]:null;
+ try{while(st==='roll'&&k++<120*45){if(hole.surf(ball.x,ball.z)==='water')break;step(1/120);if(st==='roll'||k<3){ex=ball.x;ez=ball.z;}if(pts&&k%5===0&&st==='roll')pts.push([ball.x,ball.z]);if(cross==null&&(ex-sv.x)*ux+(ez-sv.z)*uz>=sv.pinD)cross=-(ex-sv.x)*uz+(ez-sv.z)*ux;}}catch(e){}
+ if(pts)pts.push([ex,ez]);const r={went:(ex-sv.x)*ux+(ez-sv.z)*uz,cross:cross==null?-(ex-sv.x)*uz+(ez-sv.z)*ux:cross,short:cross==null,pts};
+ SIMDET=SIMTRIAL=SIMNOCUP=false;SIM=sv.S;ball.x=sv.x;ball.y=sv.y;ball.z=sv.z;ball.vx=ball.vy=ball.vz=0;st=sv.st;strokes=sv.strokes;lie=sv.lie;club=sv.club;pinD=sv.pinD;aim=sv.aim;shot=sv.shot;maxPutt=sv.maxPutt;treeHit=sv.treeHit;return r;}
+function puttRead(){if(!hole||SIM||PRbusy||!CLUBS[club].putt||st!=='aim'||pinD<.25)return CLUBS[club].putt?PR:null;const key=hole.idx+'|'+ball.x.toFixed(2)+'|'+ball.z.toFixed(2)+'|'+maxPutt.toFixed(2);if(PR&&PR.key===key)return PR;PRbusy=true;
+ try{const mx=clubMax(),a0=Math.atan2(hole.cup.x-ball.x,hole.cup.z-ball.z),want=pinD+.4;let a=a0,p=Math.min(1.08,want/mx);
+  for(let q=0;q<7;q++){const r=puttTry(a,p);p=clamp(p*Math.pow(want/Math.max(.2,r.went),.9),.03,1.1);a+=Math.atan2(r.cross,pinD)*.85;}
+  const off=a-a0;PR={key,need:p,aim:a,plays:Math.max(.3,p*mx-.4),breakIn:Math.tan(off)*pinD*36,elIn:(hole.H(hole.cup.x,hole.cup.z)-hole.H(ball.x,ball.z))*36};}catch(e){PR=null;}PRbusy=false;return PR;}
 function hud(){
  const c=CLUBS[club],mx=clubMax();$('cName').textContent=c.n;$('cInfo').textContent=c.putt?'up to '+Math.round(mx*3)+' ft':Math.round(mx)+' yd'+(SURF[lie].lie<1?' from this lie':'')+' · '+(Math.round(spinOf(1)/100)/10).toFixed(1)+'k rpm';
  const el=Math.round((hole.H(hole.cup.x,hole.cup.z)-ball.y)*3);
  $('hDist').textContent=pinD<40&&(lie==='green'||lie==='fringe')?(pinD*3).toFixed(pinD<4?1:0)+' ft':Math.round(pinD)+' yd';
- $('hLie').textContent=SURF[lie].n+(Math.abs(el)>=1?' · '+(el>0?'+':'')+el+' ft':'');
+ {const pi=Math.round((hole.H(hole.cup.x,hole.cup.z)-ball.y)*36);$('hLie').textContent=SURF[lie].n+(c.putt&&(lie==='green'||lie==='fringe')?' · '+(Math.abs(pi)<1?'level':(pi>0?'up ':'down ')+Math.abs(pi)+' in'):Math.abs(el)>=1?' · '+(el>0?'up ':'down ')+Math.abs(el)+' ft':'');}
  $('hShot').textContent='Shot '+(strokes+1);
  const cur=store.cur,done=cur.scores.reduce((a,b)=>a+b,0)-parOf(cur.holes[0],cur.holes[0]+cur.scores.length);$('hTot').textContent=cur.name+' · '+(done===0?'Even':fmtPar(done));
- const need=pinD/mx;$('mNeed').style.display=need<=1.08?'':'none';$('mNeed').style.left=mPct(Math.min(need,1.08));
+ const pr=c.putt&&st==='aim'?puttRead():null,need=pr?pr.need:pinD/mx;{const e=$('hRead');if(e){if(pr&&(lie==='green'||lie==='fringe')){const b=Math.round(Math.abs(pr.breakIn)),pf=pr.plays*3;e.style.display='block';e.textContent='Plays '+(pf<10?pf.toFixed(1):Math.round(pf))+' ft · '+(b<1?'aim straight':'aim '+(b>=18?(b/12).toFixed(1)+' ft ':b+' in ')+(pr.breakIn>0?'left':'right'));}else e.style.display='none';}}
+ $('mNeed').style.display=need<=1.08?'':'none';$('mNeed').style.left=mPct(Math.min(need,1.08));
  {const dz=dirZ();$('dZone').style.left=(50-dz*50)+'%';$('dZone').style.width=(dz*100)+'%';}shapeUI();
  const fx=Math.sin(aim),fz=Math.cos(aim),wr=wind.x*-fz+wind.z*fx,wf=wind.x*fx+wind.z*fz;$('windArrow').style.transform='rotate('+Math.atan2(wr,wf)*180/Math.PI+'deg)';$('hWind').textContent=wind.mph+' mph · '+WX.label;
  $('bellBtn').style.display=bellsNear(70).length?'':'none';
@@ -397,6 +411,9 @@ function aimGeo(){
  const mx=clubMax(),len=CLUBS[club].putt?Math.min(mx,pinD*1.15+1):mx,a=aimLine.geometry.attributes.position,fx=Math.sin(aim),fz=Math.cos(aim);
  let ex=ball.x+fx*len,ez=ball.z+fz*len;
  if(shapeK()){const Q=launch(1,0),P=simFlight(Q.a,Q.sp,Q.r,Q.kl,Q.side,ball.x,ball.z),n=P.length-1;for(let i=0;i<40;i++){const q=P[Math.round(n*i/39)];a.setXYZ(i,q[0],Math.max(q[1],hole.H(q[0],q[2])+.18),q[2]);}ex=P[n][0];ez=P[n][2];}
+ else if(CLUBS[club].putt&&DF()!=='tour'&&st==='aim'&&!SIM&&!PRbusy&&puttRead()){const now=performance.now();if(now-ptLast<70){clearTimeout(ptT);ptT=setTimeout(()=>{if(st==='aim')aimGeo();},80);return;}ptLast=now;PRbusy=true;let P=null;try{P=puttTry(aim,PR.need,true).pts;}catch(e){}PRbusy=false;
+  if(P&&P.length>1){const n=P.length-1;for(let i=0;i<40;i++){const t=n*i/39,j=Math.min(n-1,Math.floor(t)),u=t-j,x=P[j][0]+(P[j+1][0]-P[j][0])*u,z=P[j][1]+(P[j+1][1]-P[j][1])*u;a.setXYZ(i,x,hole.H(x,z)+.06,z);}ex=P[n][0];ez=P[n][1];}
+  else for(let i=0;i<40;i++){const d=len*i/39,x=ball.x+fx*d,z=ball.z+fz*d;a.setXYZ(i,x,hole.H(x,z)+.18,z);}}
  else for(let i=0;i<40;i++){const d=len*i/39,x=ball.x+fx*d,z=ball.z+fz*d;a.setXYZ(i,x,hole.H(x,z)+.18,z);}a.needsUpdate=true;
  const x=ex,z=ez;ring.position.set(x,hole.H(x,z)+.2,z);const s=CLUBS[club].putt?.12:Math.max(1,len/90);ring.scale.set(s,s,s);
 }
@@ -428,7 +445,7 @@ function fireNow(p,err){
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,
   // backspin: more loft and a clean lie bite harder; rough and sand take most of it off
   spin:0,rpm:0};treeHit=new Set();
- if(c.putt){const a=aim-err*.009+gs()*.0175*1.15*dk*DIFFP.pu,v=Math.sqrt(2*SURF.green.mu*G*p*mx*Math.max(.3,1+gs()*.045*dk*DIFFP.pp));ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';}
+ if(c.putt){const sp_=clamp(.4+.6*pinD/5,.4,1),a=aim-err*.009*sp_+gs()*.0175*1.15*dk*DIFFP.pu*sp_,v=Math.sqrt(2*SURF.green.mu*G*p*mx*Math.max(.3,1+gs()*.045*dk*DIFFP.pp));ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';}
  else{let note='';const ae=Math.abs(err),dfc=DF();if(dfc!=='easy'&&ae>=(dfc==='tour'?2.5:2.95)){const fat=Math.random()<.5;p*=fat?.7:.84;note=fat?'Caught it fat':'Caught it thin';}else if(ae<.3&&p>.55){note='Flushed it';p*=1.02;}
   {const qm=note==='Caught it fat'?.45:note==='Caught it thin'?.6:note==='Flushed it'?1.05:1-.4*Math.pow(Math.min(1,ae/3),1.3),k=shapeK();shot.rpm=spinOf(shot.pw,qm*(1+(k>0?.03:.04)*k));shot.spin=shot.rpm/9300;}
   const Q=launch(p,err),a=Q.a+gs()*.0175*(1.45-.25*club/12)*(lie==='tee'&&club<=2?.72:1)*Math.pow(S.disp,.6)*dk*DIFFP.th,sp=Q.sp,r=note==='Caught it thin'?Q.r*.6:Q.r;ball.vx=Math.sin(a)*Math.cos(r)*sp;ball.vz=Math.cos(a)*Math.cos(r)*sp;ball.vy=Math.sin(r)*sp;ball.y+=.05;shot.side=Q.side;shot.kl=Q.kl;shot.la=r*180/Math.PI;st='fly';
@@ -465,7 +482,7 @@ function step(dt){
  }else if(st==='roll'){
   const sf=hole.surf(ball.x,ball.z);if(sf==='water')return wet();if(outOf())return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);
   const S=SURF[sf];let hx=(hole.H(ball.x+.25,ball.z)-hole.H(ball.x-.25,ball.z))/.5,hz=(hole.H(ball.x,ball.z+.25)-hole.H(ball.x,ball.z-.25))/.5;const sp=Math.hypot(ball.vx,ball.vz);
-  if(sf==='green'){const gd=Math.hypot(hx,hz);if(gd>.045){const k=(.045+(gd-.045)*.25)/gd;hx*=k;hz*=k;}}   // survey elevation is coarse; real putting surfaces rarely tilt past 4 to 5 percent
+  if(sf==='green'){const gd=Math.hypot(hx,hz);if(gd>.02){const k=(.02+(gd-.02)*.35)/gd;hx*=k;hz*=k;}}   // survey elevation is coarse; real putting surfaces rarely tilt past 4 to 5 percent
   const cd=Math.hypot(ball.x-hole.cup.x,ball.z-hole.cup.z);if(!SIMNOCUP&&sp<DIFFP.capV&&cd<DIFFP.cap*(1-.5*sp/DIFFP.capV))return holed(strokes);   // the faster it arrives, the less of the cup it can use
   const gxa=-G*.714*hx,gza=-G*.714*hz,fr0=S.mu*G*(WX.wet?(sf==='green'?1.12:1.35):1),fr=fr0*(1+3.2*(shot.grip||0));if(shot.grip)shot.grip*=Math.exp(-dt*1.1);
   if(sp<.12&&Math.hypot(gxa,gza)<fr0*1.15){ball.vx=ball.vz=0;return settle();}   // the slope, not leftover spin, decides whether it stays put
