@@ -746,13 +746,13 @@ function mkGolfer(shirt){
  const arms=new THREE.Group();arms.position.set(0,.56,.06);arms.rotation.x=-.8;torso.add(arms);
  for(const x of [-.24,.24]){const a=B(arms,.09,.66,.09,x*.5,-.3,.02,skin);a.rotation.z=x>0?-.36:.36;B(arms,.11,.2,.11,x*.92,-.05,.01,sh).rotation.z=x>0?-.36:.36;}
  const club=new THREE.Group();club.position.set(0,-.6,.03);club.rotation.x=-.42;arms.add(club);
- B(club,.022,1.02,.022,0,-.48,0,L(0xb9bcc2));const hd=B(club,.13,.06,.07,.04,-1.0,0,dk);B(club,.03,.2,.03,0,-.02,0,dk);
- g.scale.setScalar(1.0936);g.userData={arms,torso,hd,body};return g;
+ B(club,.022,1.02,.022,0,-.48,0,L(0xb9bcc2));const hp=new THREE.Group();hp.position.set(0,-1.0,0);hp.rotation.x=.72;club.add(hp);const hd=B(hp,.05,.055,.12,0,.01,.05,dk);B(club,.03,.2,.03,0,-.02,0,dk);
+ g.scale.setScalar(1.0936);g.userData={arms,torso,hd,body,head(k){hd.scale.set(k==='putter'?.55:k==='wood'?2.1:1,k==='putter'?.6:k==='wood'?1.25:1,k==='putter'?1.05:k==='wood'?1.05:1);}};return g;
 }
 function avInit(){
  const act=store.golfers.find(q=>q.id===store.active),col=new THREE.Color(act&&act.color||'#f2c230').getHex();
  if(av&&av.col!==col){dispose(av.g);av=null;}
- if(!av){av={g:mkGolfer(col),col,th:0,fol:-1,off:null};av.g.updateMatrixWorld(true);const p=av.g.userData.hd.getWorldPosition(new THREE.Vector3());av.off={x:p.x,z:p.z};}
+ if(!av){av={g:mkGolfer(col),col,th:0,fol:-1,off:null};av.g.updateMatrixWorld(true);const p=av.g.userData.hd.getWorldPosition(new THREE.Vector3());av.off={x:p.x+.075,z:p.z};}
  scene.add(av.g);av.th=0;av.fol=-1;
 }
 function avFrame(dt){
@@ -763,7 +763,7 @@ function avFrame(dt){
    if(pend.t<T1){const k=pend.t/T1;av.th=-B*(1-(1-k)*(1-k));}else if(pend.t<T1+T2){const k=(pend.t-T1)/T2;av.th=-B*(1-k*k);}else{const q=pend;pend=null;av.th=0;fireNow(q.p,q.err);}}
   else av.th+=(0-av.th)*Math.min(1,dt*18);}
  else{if(av.fol<0)av.fol=0;av.fol+=dt;const k=Math.min(1,av.fol/.32),e=1-(1-k)*(1-k);av.th+=((putt?.5:2.5)*e-av.th)*Math.min(1,dt*22);}
- u.arms.rotation.z=av.th;u.torso.rotation.y=av.th*.3;u.body.rotation.y=av.th*.08;
+ u.arms.rotation.z=av.th;u.torso.rotation.y=av.th*.3;u.body.rotation.y=av.th*.08;u.head(putt?'putter':club<=2?'wood':'iron');
 }
 // Test harness: plays whole rounds with a tapping "golfer" whose timing errors are drawn at random, with no drawing, to measure scoring.
 let SIM=false,simN=0,SIMDET=false,SIMTRIAL=false,SIMNOCUP=false;const DIFFP={th:2.7,ds:2.9,pu:1.55,pp:1.2,cap:.062,capV:1.5,hk:.18};/* tuned with simRounds so a well-timed, well-read round lands around par */let _gs=null;function gs(){if(_gs!=null){const v=_gs;_gs=null;return v;}let u=0;while(!u)u=Math.random();const m=Math.sqrt(-2*Math.log(u)),a=6.2832*Math.random();_gs=m*Math.sin(a);return m*Math.cos(a);}
