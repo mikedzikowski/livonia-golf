@@ -176,3 +176,38 @@ do $$ declare f text; begin
     execute 'revoke all on function public.'||f||' from public'; execute 'grant execute on function public.'||f||' to anon, authenticated';
   end loop; end $$;
 notify pgrst, 'reload schema';
+
+-- Progression, phase 1: XP and levels, awarded only by the server when a round is posted.
+alter table public.players add column if not exists xp int not null default 0;
+alter table public.players add column if not exists coins int not null default 0;
+alter table public.rounds add column if not exists lvl int;
+alter table public.rounds add column if not exists xp int;
+create or replace function public.level_for(p_xp int) returns int language sql immutable as $$
+  select coalesce(max(l),1) from generate_series(1,30) l where 250*(l-1)+45*(l-1)*l <= greatest(p_xp,0) $$;
+create or replace function public.rounds_award_xp() returns trigger language plpgsql security definer set search_path = public as $$
+declare n int := jsonb_array_length(new.scores); gain int; cur int;
+begin
+  gain := 10*n + case when n >= 18 then 60 when n >= 9 then 25 else 0 end + 5*greatest(0, least(n*2, n - new.to_par));
+  if not exists (select 1 from public.rounds where player_id = new.player_id and course = new.course) then gain := gain + 100; end if;
+  if not exists (select 1 from public.rounds where player_id = new.player_id and created_at > now() - interval '18 hours') then gain := gain + 40; end if;
+  gain := round(gain * case new.diff when 'tour' then 1.6 when 'std' then 1.25 else 1.0 end);
+  if n < 3 then gain := least(gain, 60); end if;
+  update public.players set xp = xp + gain, coins = coins + gain/10 where id = new.player_id returning xp into cur;
+  new.xp := gain; new.lvl := public.level_for(cur);
+  return new;
+end $$;
+drop trigger if exists rounds_award_xp on public.rounds;
+create trigger rounds_award_xp before insert on public.rounds for each row execute function public.rounds_award_xp();
+revoke all on function public.rounds_award_xp() from public, anon, authenticated;
+create or replace function public.player_progress(p_player uuid, p_token text) returns json
+language plpgsql security definer set search_path = public as $$
+declare r public.players := public.player_check(p_player,p_token); l int;
+begin
+  l := public.level_for(r.xp);
+  return json_build_object('xp', r.xp, 'coins', r.coins, 'level', l, 'floor', 250*(l-1)+45*(l-1)*l, 'next', case when l >= 30 then null else 250*l+45*l*(l+1) end,
+    'courses', (select coalesce(json_agg(distinct course),'[]'::json) from public.rounds where player_id = r.id),
+    'best', (select coalesce(json_object_agg(course, b),'{}'::json) from (select course, min(total) b from public.rounds where player_id = r.id and label = '18' group by course) q));
+end $$;
+revoke all on function public.player_progress(uuid,text) from public;
+grant execute on function public.player_progress(uuid,text) to anon, authenticated;
+notify pgrst, 'reload schema';
