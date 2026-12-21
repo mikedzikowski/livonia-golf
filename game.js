@@ -439,7 +439,7 @@ let pend=null;
 function fire(p,err){if(st==='swing')return;if(!av||!av.g.visible){fireNow(p,err);return;}st='swing';pend={p,err,t:0};$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';}
 function fireNow(p,err){
  const c=CLUBS[club],S=SURF[lie],mx=clubMax();strokes++;$('swing').disabled=true;$('swing').textContent='…';$('mMark').style.display='none';
- const over=p>1?(p-1)*8:0,dk=SIMDET?0:({easy:.8,std:1,tour:1.25}[DF()]||1)*hcpK();err+=(SIMDET?0:1)*(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
+ const over=p>1?(p-1)*8:0,dk=SIMDET?0:({easy:.72,std:.9,tour:1.12}[DF()]||.9)*hcpK();err+=(SIMDET?0:1)*(Math.random()-.5)*(.5+over)*S.disp*(Math.abs(err)<.3?.3:1)*(DF()==='easy'?.6:1);
  // No two swings are the same: every shot carries a little scatter in line and distance that good timing narrows but cannot remove.
  if(!c.putt)p*=1+gs()*(.022+.008*(1-club/12))*(S.disp>1?1.4:1)*dk*DIFFP.ds;
  reading=false;shot={cn:c.n,pw:p,fromX:ball.x,fromZ:ball.z,putt:c.putt,la:c.la,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,

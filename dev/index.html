@@ -98,6 +98,7 @@ details.src{margin-top:8px}details.src summary{cursor:pointer;font-size:13.5px;c
   <section class="sec">
     <h2>Golfers</h2>
     <div class="golfers" id="golfers"></div>
+    <div id="lvl" style="display:none"></div>
     <p class="empty" id="noGolfers">Add yourself and your friends. Tap a golfer to choose who is playing.</p>
     <form class="add" id="addForm"><input id="addName" maxlength="20" placeholder="Golfer name" autocomplete="off" aria-label="Golfer name"><button class="btn" type="submit">Add</button></form>
   </section>
@@ -110,7 +111,7 @@ details.src{margin-top:8px}details.src summary{cursor:pointer;font-size:13.5px;c
   </section>
   <section class="sec">
     <h2>Swing</h2>
-    <div class="seg" id="diff"><button type="button" data-d="easy" aria-pressed="false">Relaxed</button><button type="button" data-d="std" aria-pressed="true">Classic</button><button type="button" data-d="tour" aria-pressed="false">Tour</button></div>
+    <div class="seg" id="diff"><button type="button" data-d="easy" aria-pressed="false">College</button><button type="button" data-d="std" aria-pressed="true">Developmental</button><button type="button" data-d="tour" aria-pressed="false">Tour</button></div>
     <p class="note" id="diffNote"></p>
   </section>
   <section class="sec">
@@ -144,6 +145,8 @@ table.lb{width:100%;border-collapse:collapse;background:var(--card);color:var(--
 .lb .tp{font-family:var(--display);font-size:20px;font-weight:700}
 .lb .under{color:var(--flag)}
 .sync{font-size:13px;color:var(--muted);margin:8px 0 0}
+#diff button{font-size:14px;letter-spacing:.03em;padding-left:4px;padding-right:4px}
+#lvl{margin-top:10px;font-size:13px;color:var(--muted)}#lvl .lvt{color:var(--card);font-size:14px;margin-bottom:5px}#lvl .lvb{height:7px;border-radius:4px;background:var(--spruce2);border:1px solid var(--line);overflow:hidden}#lvl .lvb i{display:block;height:100%;background:var(--pencil)}
 .tt{background:var(--spruce2);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px}
 .tt.mine{border-color:var(--pencil)}.tt.want{box-shadow:0 0 0 2px var(--pencil)}
 .tt h3{font-family:var(--display);font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:0}
@@ -223,6 +226,7 @@ body.playing #game{display:block} body.playing #home{display:none}
 .swing:disabled{opacity:.5}
 #toast{z-index:4;position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(15,42,34,.92);padding:10px 18px;border-radius:6px;font-family:var(--display);font-size:26px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86%}
 #toast.show{opacity:1}
+.tag3{z-index:2;position:absolute;left:0;top:0;display:none;transform:translate(-50%,-100%);background:rgba(15,42,34,.82);color:var(--card);border-radius:5px;padding:3px 7px;font-size:12.5px;line-height:1.25;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}.tag3 b{font-family:var(--display);font-size:16px;letter-spacing:.03em;margin-right:5px}#tagAim{transform:translate(-50%,14px)}
 #gpBar{z-index:3;position:absolute;left:8px;top:156px;max-width:62%;display:none;background:rgba(15,42,34,.78);border-radius:5px;padding:4px 8px;font-size:12.5px;line-height:1.45;pointer-events:none;color:var(--card)}
 #gpBar.show{display:block}#gpBar div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gpBar i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}#gpBar .off{opacity:.55}
 .swing.wait{background:var(--spruce2);color:var(--card);border:1px solid var(--line)}
@@ -282,6 +286,7 @@ body.playing #game{display:block} body.playing #home{display:none}
   <div id="placeBar"><div id="plcTypes"></div></div>
   <div id="toast" role="status"></div>
   <div id="gpBar" role="status"></div>
+  <div class="tag3" id="tagPin"></div><div class="tag3" id="tagAim"></div>
   <div id="map"><canvas id="mapC"></canvas>
     <div id="edPanel"><div id="edTypes"></div><div id="edSel"><button class="chip" type="button" data-n="-1,0">&#8592;</button><button class="chip" type="button" data-n="0,-1">&#8593;</button><button class="chip" type="button" data-n="0,1">&#8595;</button><button class="chip" type="button" data-n="1,0">&#8594;</button><button class="chip" type="button" id="edRot">Rotate</button><button class="chip" type="button" id="edDel">Delete</button></div><button class="chip" type="button" id="edZoom">Zoom in</button></div>
     <button class="ib" type="button" id="edBtn">Edit course</button><p id="mapHint">Tap the map to aim there. Tap Map again to close.</p></div>
@@ -289,6 +294,6 @@ body.playing #game{display:block} body.playing #home{display:none}
 </div>
 <div id="room"><div class="paper" id="roomPaper"></div></div>
 <script src="three.min.js"></script>
-<script src="dev/game.js?v=1797788135"></script>
+<script src="dev/game.js?v=1797816956"></script>
 </body>
 </html>
