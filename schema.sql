@@ -211,3 +211,13 @@ end $$;
 revoke all on function public.player_progress(uuid,text) from public;
 grant execute on function public.player_progress(uuid,text) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- One-time catch-up: rounds posted before XP existed earn their base XP.
+do $$ declare r record; g int; n int; begin
+  for r in select * from public.rounds where xp is null order by created_at loop
+    n := jsonb_array_length(r.scores);
+    g := round((10*n + case when n >= 18 then 60 when n >= 9 then 25 else 0 end + 5*greatest(0, least(n*2, n - r.to_par))) * case r.diff when 'tour' then 1.6 when 'std' then 1.25 else 1.0 end);
+    if n < 3 then g := least(g, 60); end if;
+    update public.players set xp = xp + g, coins = coins + g/10 where id = r.player_id;
+    update public.rounds set xp = g, lvl = public.level_for((select xp from public.players where id = r.player_id)) where id = r.id;
+  end loop; end $$;
