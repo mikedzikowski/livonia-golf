@@ -121,10 +121,19 @@ Building these three courses:
 4. **Courses.** Check map coverage, build Tullymore, then Arcadia South, then Arcadia Bluffs; unlock rules.
 5. **Tiers rename and XP multipliers.**
 
-## Decisions needed
+## Decisions (Mike, 20 Dec 2026)
 
-1. Unlock by level, by feats, or both?
-2. Keep The Dream and The Nightmare open, or make them the first unlock after the event?
-3. Tier names: the tour names, or the safer fallbacks?
-4. Should bonuses apply in group rounds between friends, or should group play use equal golfers?
-5. Is it acceptable that existing leaderboard scores sit alongside boosted ones, with level shown, or should boards be split by level band?
+1. Courses unlock by level and by feats, both.
+2. Boosts apply in group rounds.
+3. Tier names: College, Developmental, Tour.
+4. Start with levels and the easier baseline; build the slope grid and pin tags.
+
+## Built so far (dev only unless noted)
+
+- Server-side XP and levels: awarded when a round is posted; earlier rounds were credited once. XP is simplified for now to holes played, round bonus, strokes relative to par, first round on a course, first round of the day, and the tier multiplier. Per-hole birdie, fairway and green bonuses are not in yet.
+- Level and XP bar on the home screen, level on golfer chips and on the public leaderboard.
+- Tiers renamed to College, Developmental, Tour, with their XP multipliers shown.
+- Baseline scatter reduced 10% on every tier (also on the live site).
+- Pin tag, aim-point tag and a slope grid coloured by steepness.
+
+Still open: whether The Dream and The Nightmare stay open after the event, and whether leaderboards should be split by level band.
