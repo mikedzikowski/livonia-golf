@@ -664,21 +664,25 @@ function frame(t){
 }
 function render(dt){
  const moving=st==='fly'||st==='roll'||st==='wait'||st==='holed',putt=shot&&shot.putt||CLUBS[club].putt,v3=THREE.Vector3;
- let fx=Math.sin(aim),fz=Math.cos(aim),tp,tl;
+ let fx=Math.sin(aim),fz=Math.cos(aim),tp,tl;let zoomT=1;
  if(fly&&fly.target){fly.t+=dt;const u=fly.t/fly.dur,len=clubMax(),tx=ball.x+fx*len,tz=ball.z+fz*len,k1=sm(u/.45),k2=sm((u-.5)/.35),bx=ball.x-fx*9,bz=ball.z-fz*9,ex=tx-fx*30,ez=tz-fz*30;
   tp=new v3(bx+(ex-bx)*k1,0,bz+(ez-bz)*k1);tp.y=hole.H(tp.x,tp.z)+4+11*k1;tl=new v3(tx+(hole.cup.x-tx)*k2*.6,hole.H(tx,tz),tz+(hole.cup.z-tz)*k2*.6);
   if(u>=1){fly=null;$('game').classList.remove('flying');camP=null;}}
  else if(fly){fly.t+=dt;const u=fly.t/fly.dur,C=hole.C,sv=-45+(C.len+35)*sm(u),a=polyAt(C,Math.max(0,sv)),bk=Math.min(0,sv),px=a.x+a.dx*bk,pz=a.z+a.dz*bk,la=polyAt(C,Math.min(C.len,Math.max(0,sv)+120)),hgt=24-10*sm((u-.75)/.25);
   tp=new v3(px-a.dx*34,0,pz-a.dz*34);tp.y=hole.H(px,pz)+hgt;const kc=sm((u-.6)/.4);tl=new v3(la.x+(hole.cup.x-la.x)*kc,hole.H(la.x,la.z),la.z+(hole.cup.z-la.z)*kc);
   if(u>=1){fly=null;$('game').classList.remove('flying');camP=null;if(tour){if(hole.idx<17){loadHole(hole.idx+1);startFly();}else exitGame();return;}}}
- else if(moving&&shot&&!shot.putt){fx=shot.dx;fz=shot.dz;tp=new v3(ball.x-fx*13,0,ball.z-fz*13);tp.y=Math.max(hole.H(tp.x,tp.z)+2.2,ball.y*.75+4);tl=new v3(ball.x,ball.y,ball.z);}
+ else if(moving&&shot&&!shot.putt){fx=shot.dx;fz=shot.dz;const gy_=hole.H(ball.x,ball.z),out_=Math.hypot(ball.x-shot.fromX,ball.z-shot.fromZ);
+  // TV-style: watch the ball leave from behind the golfer, then cut to a fixed camera short of where it comes down
+  if(!shot.lc&&out_>55&&(st!=='fly'||(ball.vy<0&&ball.y-gy_<10))){shot.lc=new v3(ball.x-fx*22-fz*5,0,ball.z-fz*22+fx*5);shot.lc.y=hole.H(shot.lc.x,shot.lc.z)+4.5;camP=null;}
+  if(shot.lc)tp=shot.lc.clone();else{tp=new v3(shot.fromX-fx*8.5,0,shot.fromZ-fz*8.5);tp.y=hole.H(tp.x,tp.z)+3.3;zoomT=Math.max(.5,Math.min(1,60/Math.max(1,out_)));}
+  tl=shot.lc?new v3(ball.x,ball.y,ball.z):new v3(ball.x,gy_+(ball.y-gy_)*.5,ball.z);}
  else if(moving&&shot){fx=shot.dx;fz=shot.dz;tp=new v3(shot.fromX-fx*5.5,0,shot.fromZ-fz*5.5);tp.y=hole.H(tp.x,tp.z)+2.3;tl=new v3(ball.x,ball.y,ball.z);}
  else if(reading){const g=hole.green,gx=(g.x0+g.x1)/2,gz=(g.z0+g.z1)/2,r=Math.max(g.x1-g.x0,g.z1-g.z0)/2;let dx=gx-ball.x,dz=gz-ball.z;const l=Math.hypot(dx,dz);if(l<3){dx=fx;dz=fz;}else{dx/=l;dz/=l;}
   tp=new v3(gx-dx*(r*.9+9),hole.H(gx,gz)+r*.95+7,gz-dz*(r*.9+9));tl=new v3(gx,hole.H(gx,gz),gz);}
  else{const back=putt?5.5:8.5;tp=new v3(ball.x-fx*back,0,ball.z-fz*back);tp.y=Math.max(hole.H(tp.x,tp.z)+1.4,ball.y+(putt?2.3:3.1));const look=putt?Math.min(14,pinD+2):45;tl=new v3(ball.x+fx*look,ball.y+(putt?0:1.5),ball.z+fz*look);}
  let gpW=false;{const w=gpWatch();if(w){tp=w.tp;tl=w.tl;gpW=true;}}
  if(!camP){camP=tp.clone();camL=tl.clone();}else{const k=1-Math.exp(-dt*(gpW?2.3:st==='fly'?3.2:6));camP.lerp(tp,k);camL.lerp(tl,1-Math.exp(-dt*(gpW?5:9)));}
- cam.position.copy(camP);cam.lookAt(camL);skyM.position.set(camP.x,camP.y-60,camP.z);
+ {const bf=cam.aspect<1?62:48,want=gpW?bf:bf*zoomT,nf=cam.fov+(want-cam.fov)*(1-Math.exp(-dt*(want<cam.fov?2.2:7)));if(Math.abs(nf-cam.fov)>.02){cam.fov=nf;cam.updateProjectionMatrix();}}cam.position.copy(camP);cam.lookAt(camL);skyM.position.set(camP.x,camP.y-60,camP.z);
  {const ah=moving?0:85,sx=Math.round((ball.x+fx*ah)/4)*4,sz=Math.round((ball.z+fz*ah)/4)*4;sunL.target.position.set(sx,ball.y,sz);sunL.position.set(sx-190,ball.y+250,sz-140);sunL.target.updateMatrixWorld();}
  const cd=cam.position.distanceTo(new v3(ball.x,ball.y,ball.z)),bs=Math.max(.045,cd*.0042);ballM.scale.setScalar(bs);ballM.position.set(ball.x,ball.y+bs*.9,ball.z);ballM.visible=st!=='holed';gpFrame();
  const gy=hole.H(ball.x,ball.z);shadowM.position.set(ball.x,gy+.04,ball.z);shadowM.scale.setScalar(bs*1.25);
