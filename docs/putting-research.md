@@ -26,3 +26,9 @@
 ## Not done
 - Course-specific green speeds (faster greens at Tullymore and Arcadia).
 - Grain, and wet greens beyond the existing slow-down.
+
+## Second pass (22 Dec 2026): how other apps do the stroke, and shot cameras
+- Golf Clash and Ultimate Golf: no timing meter for pace. The player sets power and line by dragging while a path line shows where the putt goes; the hole glows or the flag lifts when the path drops; then one timing needle for the strike. WGT uses a blank meter plus a "Putter Pal" scale, and players lean on a reverse view.
+- Built: on the green, drag up or down for pace and left or right for line (or drag the distance bar). The line shows where that putt finishes, turns gold and lights the hole when it drops, then one direction-timing tap strikes it. Tour shows only the first half of the line and never lights the hole.
+- Measured after the change (average tapper who finds the line, 180 putts per distance): College 5 ft 100, 8 ft 88, 10 ft 72, 15 ft 46, 20 ft 34; Developmental 93, 74, 53, 27, 19; Tour 87, 59, 33, 20, 19.
+- Cameras: EA ships three (Follow, Pro: behind the golfer until it lands, Broadcast) because preference varies; forum players ask for golfer view through the first half of the flight, then a downrange camera. Built as a setting: TV (default; golfer view to the top of the flight, then the clearest of six cameras around the landing area), Golfer, Follow.
