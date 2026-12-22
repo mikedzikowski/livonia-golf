@@ -129,7 +129,12 @@ details.src{margin-top:8px}details.src summary{cursor:pointer;font-size:13.5px;c
     <h2>Flyover</h2>
     <div class="seg" id="fly" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-f="1" aria-pressed="true">Before every hole</button><button type="button" data-f="0" aria-pressed="false">Off</button></div>
     <button class="btn" id="tourBtn" type="button" style="width:100%;margin-top:8px">Fly over the whole course</button>
-    <p class="note">During a round, Fly flies the hole from tee to green, Target flies to where your shot is aimed, and Read shows the green from above with markers flowing downhill. Tap anywhere to skip.</p>
+    <p class="note">During a round, Fly flies the hole from tee to green, Target flies to where your shot is aimed, and Read shows the green from above with arrows pointing downhill. Tap anywhere to skip.</p>
+  </section>
+  <section class="sec">
+    <h2>Shot camera</h2>
+    <div class="seg" id="scam" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-c="tv" aria-pressed="true">TV</button><button type="button" data-c="golfer" aria-pressed="false">Golfer</button><button type="button" data-c="follow" aria-pressed="false">Follow</button></div>
+    <p class="note">TV watches the ball leave from behind the golfer, then cuts to a camera by the landing area. Golfer stays behind the golfer the whole way. Follow chases the ball.</p>
   </section>
   <section class="sec">
     <h2>Graphics</h2>
@@ -299,6 +304,6 @@ body.playing #game{display:block} body.playing #home{display:none}
 </div>
 <div id="room"><div class="paper" id="roomPaper"></div></div>
 <script src="three.min.js"></script>
-<script src="dev/game.js?v=1797957682"></script>
+<script src="dev/game.js?v=1797965358"></script>
 </body>
 </html>
