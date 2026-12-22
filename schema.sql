@@ -51,7 +51,7 @@ declare r public.players; n int; tot int; rid uuid;
 begin
   select * into r from public.players where id = p_player;
   if not found or r.token_hash <> encode(sha256(convert_to(coalesce(p_token,''),'utf8')),'hex') then raise exception 'not_allowed'; end if;
-  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare') then raise exception 'bad_course'; end if;
+  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare','tullymore','st-ives','arcadia-south','arcadia-bluffs') then raise exception 'bad_course'; end if;
   if p_label not in ('18','F9','B9') and p_label !~ '^[0-9]{1,2}-[0-9]{1,2}$' then raise exception 'bad_label'; end if;
   if p_tee not in ('g','w','r') or p_diff not in ('easy','std','tour') then raise exception 'bad_setup'; end if;
   if jsonb_typeof(p_scores) <> 'array' then raise exception 'bad_scores'; end if;
@@ -91,7 +91,7 @@ begin
   select * into r from public.players where id = p_player;
   if not found or r.token_hash <> encode(sha256(convert_to(coalesce(p_token,''),'utf8')),'hex') then raise exception 'not_allowed'; end if;
   if p_thru is null or p_thru < 1 then delete from public.live where player_id = r.id; return; end if;
-  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare') then raise exception 'bad_course'; end if;
+  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare','tullymore','st-ives','arcadia-south','arcadia-bluffs') then raise exception 'bad_course'; end if;
   if p_label not in ('18','F9','B9') and p_label !~ '^[0-9]{1,2}-[0-9]{1,2}$' then raise exception 'bad_label'; end if;
   if p_tee not in ('g','w','r') or p_diff not in ('easy','std','tour') then raise exception 'bad_setup'; end if;
   if p_holes < 1 or p_holes > 18 or p_thru > p_holes or p_total < p_thru or p_total > p_thru*20 or p_to_par < -p_thru*2 or p_to_par > p_thru*17 then raise exception 'bad_scores'; end if;
@@ -138,7 +138,7 @@ create or replace function public.create_tee_time(p_player uuid, p_token text, p
 language plpgsql security definer set search_path = public as $$
 declare r public.players := public.player_check(p_player,p_token); code text;
 begin
-  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare') then raise exception 'bad_course'; end if;
+  if p_course not in ('fox-creek','whispering-willows','idyl-wyld','the-dream','the-nightmare','tullymore','st-ives','arcadia-south','arcadia-bluffs') then raise exception 'bad_course'; end if;
   if p_tee not in ('g','w','r') or p_diff not in ('easy','std','tour') or p_label not in ('18','F9','B9') then raise exception 'bad_setup'; end if;
   if p_at is null or p_at < now() - interval '1 hour' or p_at > now() + interval '90 days' then raise exception 'bad_time'; end if;
   if (select count(*) from public.tee_times where host = r.id and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many'; end if;
