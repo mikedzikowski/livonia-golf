@@ -90,6 +90,8 @@ function paintHole(h){
 function acc(vx,vy,vz,wx,wz,kl,side,o){const rx=vx-wx,rz=vz-wz,sp=Math.hypot(rx,vy,rz)||1e-6,hs=Math.hypot(rx,rz)||1e-6,hx=rx/hs,hz=rz/hs;
  o.x=-KD*sp*rx-kl*sp*hx*vy+side*KS*sp*hs*-hz;o.y=-G-KD*sp*vy+kl*sp*hs;o.z=-KD*sp*rz-kl*sp*hz*vy+side*KS*sp*hs*hx;}
 const _a={x:0,y:0,z:0};
+// Wind strength in flight. At 2 a 15 mph wind costs a driver about 28 yd into it and moves it about 30 yd across, in line with the usual rules of thumb.
+const WINDK=2;
 function flatCarry(speed,la,kl){const r=la*Math.PI/180;let x=0,y=0,vx=Math.cos(r)*speed,vy=Math.sin(r)*speed,dt=1/100;for(let i=0;i<2000;i++){acc(0,vy,vx,0,0,kl,0,_a);vx+=_a.z*dt;vy+=_a.y*dt;x+=vx*dt;y+=vy*dt;if(y<0)break;}return x;}
 function speedFor(carry,la,kl){let lo=2,hi=140;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(flatCarry(m,la,kl)<carry)lo=m;else hi=m;}return(lo+hi)/2;}
 
@@ -612,7 +614,7 @@ function outOf(){const g=GEO[COURSE.id].grid;return ball.x<g.x0+4||ball.x>g.x0+(
 function wet(){let x=ball.x,z=ball.z;const dx=shot.fromX-x,dz=shot.fromZ-z,l=Math.hypot(dx,dz)||1;for(let d=0;d<l;d+=1){const px=x+dx/l*d,pz=z+dz/l*d;if(hole.surf(px,pz)!=='water'){x=px+dx/l*2;z=pz+dz/l*2;break;}if(d+1>=l){x=shot.fromX;z=shot.fromZ;}}penalty('In the water · 1 stroke penalty',x,z);}
 function step(dt){
  if(st==='fly'){
-  acc(ball.vx,ball.vy,ball.vz,wind.x,wind.z,shot.kl,shot.side,_a);ball.vx+=_a.x*dt;ball.vy+=_a.y*dt;ball.vz+=_a.z*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt;
+  acc(ball.vx,ball.vy,ball.vz,wind.x*WINDK,wind.z*WINDK,shot.kl,shot.side,_a);ball.vx+=_a.x*dt;ball.vy+=_a.y*dt;ball.vz+=_a.z*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt;
   if(outOf())return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);
   const gy=hole.H(ball.x,ball.z),ag=ball.y-gy;
   if(ag<22)for(const t of hole.trees){if(treeHit.has(t))continue;const d=Math.hypot(ball.x-t.x,ball.z-t.z);if(d<t.r*.85&&ag<t.h*.95&&(ag>t.h*.3||d<.5)){treeHit.add(t);
@@ -706,7 +708,7 @@ function render(dt){
  if(!camP){camP=tp.clone();camL=tl.clone();}else{const k=1-Math.exp(-dt*(gpW?2.3:st==='fly'?3.2:6));camP.lerp(tp,k);camL.lerp(tl,1-Math.exp(-dt*(gpW?5:9)));}
  {const bf=cam.aspect<1?62:48,want=gpW?bf:bf*zoomT,nf=cam.fov+(want-cam.fov)*(1-Math.exp(-dt*(want<cam.fov?2.2:7)));if(Math.abs(nf-cam.fov)>.02){cam.fov=nf;cam.updateProjectionMatrix();}}cam.position.copy(camP);cam.lookAt(camL);skyM.position.set(camP.x,camP.y-60,camP.z);
  {const ah=moving?0:85,sx=Math.round((ball.x+fx*ah)/4)*4,sz=Math.round((ball.z+fz*ah)/4)*4;sunL.target.position.set(sx,ball.y,sz);sunL.position.set(sx-190,ball.y+250,sz-140);sunL.target.updateMatrixWorld();}
- const cd=cam.position.distanceTo(new v3(ball.x,ball.y,ball.z)),bs=Math.max(.045,cd*.0042);ballM.scale.setScalar(bs);ballM.position.set(ball.x,ball.y+bs*.9,ball.z);ballM.visible=st!=='holed';gpFrame();
+ const cd=cam.position.distanceTo(new v3(ball.x,ball.y,ball.z)),bs=Math.max(.045,Math.min(cd*.0042,.08+cd*.0016)*(cam.fov/(cam.aspect<1?62:48)));ballM.scale.setScalar(bs);ballM.position.set(ball.x,ball.y+bs*.9,ball.z);ballM.visible=st!=='holed';gpFrame();
  const gy=hole.H(ball.x,ball.z);shadowM.position.set(ball.x,gy+.04,ball.z);shadowM.scale.setScalar(bs*1.25);
  tagFrame();gridFrame(!tour&&mode!=='bar'&&!moving&&(reading||lie==='green'||lie==='fringe'||(pinD<130&&(st==='aim'||st==='m1'||st==='m2'))));aimLine.visible=ring.visible=!fly&&(st==='aim'||st==='m1'||st==='m2');slopeL.visible=!moving&&(reading||lie==='green'||lie==='fringe'||pinD<45);flowM.visible=false;if(flowM.visible){const a=flowM.geometry.attributes.position,tt=performance.now()/1000;for(let i=0;i<flowD.length;i++){const d=flowD[i],ph=(tt*(.25+d[4]*22)+i*.37)%1,x=d[0]+d[2]*ph*2.4,z=d[1]+d[3]*ph*2.4;a.setXYZ(i,x,hole.H(x,z)+.09,z);}a.needsUpdate=true;}
  wxFrame(dt);cartFrame(dt);avFrame(dt);
@@ -1103,5 +1105,5 @@ renderHome();initDb();loadUI();pubRetry();pubProg(store.golfers.find(g=>g.id===s
 // On a normal web host there is no shared database: load the course landmarks shipped with the site and read live weather directly.
 fetch('landmarks.json').then(r=>r.ok?r.json():[]).then(L=>{let ch=false;for(const m of L)if(m&&m.id&&!store.landmarks.some(q=>q.id===m.id)){store.landmarks.push(m);ch=true;}if(ch)save();}).catch(()=>{});
 for(const k_ in AREAS){fetch('https://api.open-meteo.com/v1/forecast?latitude='+AREAS[k_][0]+'&longitude='+AREAS[k_][1]+'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph').then(r=>r.json()).then(d=>{const c=d&&d.current;if(!c||typeof c.temperature_2m!=='number')return;const k=c.weather_code,cond=k<=1?'clear':k<=3||k===45||k===48?'overcast':(k>=71&&k<=77)||k===85||k===86?'snow':'rain';WXA[k_]={t:Date.now(),temp:c.temperature_2m,wind:Math.round(c.wind_speed_10m),dir:c.wind_direction_10m,cond};renderHome();}).catch(()=>{});}
-window.__golf={get PR(){return PR},get putP(){return putP},set putP(v){putP=v;hud();},get putOn(){return putOn},loadHole,buildHole,pubPost,pubLive,openRoom,get room(){return room},get gp(){return gp},set gp(v){gp=v},gpMsg,gpTurn,gpUI,gpSend,gpAllDone,get TT(){return TT},simRounds,DIFFP,rest(){atRest();},get shot(){return shot;},set clubS(v){club=v;hud();},set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
+window.__golf={get PR(){return PR},acc,get wind(){return wind},get putP(){return putP},set putP(v){putP=v;hud();},get putOn(){return putOn},loadHole,buildHole,pubPost,pubLive,openRoom,get room(){return room},get gp(){return gp},set gp(v){gp=v},gpMsg,gpTurn,gpUI,gpSend,gpAllDone,get TT(){return TT},simRounds,DIFFP,rest(){atRest();},get shot(){return shot;},set clubS(v){club=v;hud();},set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
 })();
