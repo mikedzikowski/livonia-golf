@@ -137,3 +137,7 @@ Building these three courses:
 - Pin tag, aim-point tag and a slope grid coloured by steepness.
 
 Still open: whether The Dream and The Nightmare stay open after the event, and whether leaderboards should be split by level band.
+
+## Courses added (22 Dec 2026)
+
+Tullymore, St. Ives (Stanwood), Arcadia Bluffs and Arcadia Bluffs South are built from OpenStreetMap, USGS elevation and USGS aerial photos, with official scorecard yardages and handicaps. They are open to everyone for now; level unlocks come later. Known gaps: Arcadia South has no mapped tee boxes (tees placed from card yardages), several Arcadia fairways are synthesized along the hole line, and Lake Michigan is only the strip visible in the aerial photo.
