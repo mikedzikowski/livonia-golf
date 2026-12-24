@@ -91,7 +91,9 @@ function acc(vx,vy,vz,wx,wz,kl,side,o){const rx=vx-wx,rz=vz-wz,sp=Math.hypot(rx,
  o.x=-KD*sp*rx-kl*sp*hx*vy+side*KS*sp*hs*-hz;o.y=-G-KD*sp*vy+kl*sp*hs;o.z=-KD*sp*rz-kl*sp*hz*vy+side*KS*sp*hs*hx;}
 const _a={x:0,y:0,z:0};
 // Wind strength in flight. At 2 a 15 mph wind costs a driver about 28 yd into it and moves it about 30 yd across, in line with the usual rules of thumb.
-const WINDK=2;
+const WINDK=1.75;
+// Wind is lighter near the ground and stronger up high, so low chips and punches are barely touched and high shots get the most.
+function windAt(h){return WINDK*clamp(Math.pow(Math.max(.2,h)/11,.3),.3,1.3);}
 function flatCarry(speed,la,kl){const r=la*Math.PI/180;let x=0,y=0,vx=Math.cos(r)*speed,vy=Math.sin(r)*speed,dt=1/100;for(let i=0;i<2000;i++){acc(0,vy,vx,0,0,kl,0,_a);vx+=_a.z*dt;vy+=_a.y*dt;x+=vx*dt;y+=vy*dt;if(y<0)break;}return x;}
 function speedFor(carry,la,kl){let lo=2,hi=140;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(flatCarry(m,la,kl)<carry)lo=m;else hi=m;}return(lo+hi)/2;}
 
@@ -430,7 +432,7 @@ function buildCourse(){
  const stk=[],cp=geo.cp.p;for(let k=0,j=cp.length-2;k<cp.length;j=k,k+=2){const dx=cp[k]-cp[j],dz=cp[k+1]-cp[j+1],n=Math.max(1,Math.round(Math.hypot(dx,dz)/22));for(let v=0;v<n;v++)stk.push([cp[j]+dx*v/n,cp[j+1]+dz*v/n]);}
  ib(new THREE.BoxGeometry(.12,1.1,.12),new THREE.MeshBasicMaterial({color:0xffffff}),stk,v=>m4.makeTranslation(v[0],gH(v[0],v[1])+.55,v[1]));
  const cups=geo.holes.map(h=>h.cup);ib(new THREE.CylinderGeometry(.05,.05,2.4,6),new THREE.MeshBasicMaterial({color:0xf5f5f0}),cups,v=>m4.makeTranslation(v[0],gH(v[0],v[1])+1.2,v[1]));
- ib(new THREE.BoxGeometry(.8,.5,.04),new THREE.MeshBasicMaterial({color:0xd8412f}),cups,v=>m4.makeTranslation(v[0]+.42,gH(v[0],v[1])+2.14,v[1]));
+ ib(new THREE.BoxGeometry(.8,.5,.04),new THREE.MeshBasicMaterial({color:0xd8412f}),cups,v=>m4.makeTranslation(v[0]+.42,gH(v[0],v[1])+2.14,v[1]));G.userData.pins={ims:G.children.slice(-2),hid:-1};
  const wm=new THREE.MeshPhongMaterial({color:0x1c6bc2,specular:0xe6f2ff,shininess:160,side:THREE.DoubleSide,transparent:true,opacity:.94});
  for(const P of geo.water){const sh=new THREE.Shape();for(let k=0;k<P.p.length;k+=2)k?sh.lineTo(P.p[k],P.p[k+1]):sh.moveTo(P.p[k],P.p[k+1]);const wg=new THREE.ShapeGeometry(sh),pa=wg.attributes.position,na=wg.attributes.normal;let lv=1e9;for(let k=0;k<pa.count;k++)lv=Math.min(lv,gH(pa.getX(k),pa.getY(k)));for(let k=0;k<pa.count;k++){const x=pa.getX(k),z=pa.getY(k);pa.setXYZ(k,x,Math.min(gH(x,z),lv+.7)+.07,z);na.setXYZ(k,0,1,0);}const wmesh=new THREE.Mesh(wg,wm);wmesh.receiveShadow=true;wmesh.frustumCulled=false;G.add(wmesh);}
  if(geo.lake){const L=geo.lake,far=9000,lk=new THREE.Mesh(new THREE.PlaneGeometry(far,far*2),new THREE.MeshBasicMaterial({color:0x2a78c8,fog:false}));lk.rotation.x=-Math.PI/2;lk.position.set(L.x-far/2+1,L.y+.05,(bb.minZ+bb.maxZ)/2);lk.frustumCulled=false;G.add(lk);}
@@ -479,7 +481,7 @@ function buildScene(i){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.4,6),new THREE.MeshBasicMaterial({color:0xf5f5f0}));pole.position.y=1.2;pole.castShadow=true;
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(.75,.5),new THREE.MeshBasicMaterial({color:0xd8412f,side:THREE.DoubleSide}));fl.position.set(.38,2.14,0);
  const cupM=new THREE.Mesh(new THREE.CircleGeometry(.1,18),new THREE.MeshBasicMaterial({color:0x101510}));cupM.rotation.x=-Math.PI/2;cupM.position.y=.02;
- flagGrp.add(pole,fl,cupM);flagGrp.position.set(hole.cup.x,cy,hole.cup.z);scene.add(flagGrp);
+ flagGrp.add(pole,fl,cupM);flagGrp.userData.stick=[pole,fl];flagGrp.position.set(hole.cup.x,cy,hole.cup.z);scene.add(flagGrp);
  const sl=[],g=hole.green;for(let x=g.x0;x<=g.x1;x+=2.2)for(let z=g.z0;z<=g.z1;z+=2.2){if(!pip(g,x,z)||edgeD(g,x,z)<.8)continue;const gx=(hole.H(x+.3,z)-hole.H(x-.3,z))/.6,gz=(hole.H(x,z+.3)-hole.H(x,z-.3))/.6,m=Math.hypot(gx,gz);if(m<.004)continue;const l=Math.min(1.9,m*55),y=hole.H(x,z)+.06,x2=x-gx/m*l,z2=z-gz/m*l;const y2=hole.H(x2,z2)+.06,ux=-gx/m,uz=-gz/m,hl=Math.min(.45,l*.4);sl.push(x,y,z,x2,y2,z2,x2,y2,z2,x2-(ux*.8+uz*.6)*hl,y2,z2-(uz*.8-ux*.6)*hl,x2,y2,z2,x2-(ux*.8-uz*.6)*hl,y2,z2-(uz*.8+ux*.6)*hl);}
  slopeL=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(sl),3)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.42}));scene.add(slopeL);
  flowD=[];{const g=hole.green;for(let x=g.x0;x<=g.x1;x+=1.7)for(let z=g.z0;z<=g.z1;z+=1.7){if(!pip(g,x,z)||edgeD(g,x,z)<.7)continue;const gx=(hole.H(x+.3,z)-hole.H(x-.3,z))/.6,gz=(hole.H(x,z+.3)-hole.H(x,z-.3))/.6,m=Math.hypot(gx,gz);if(m<.003)continue;flowD.push([x,z,-gx/m,-gz/m,m]);}}
@@ -502,7 +504,7 @@ function atRest(first){
  aim=Math.atan2(tx-ball.x,tz-ball.z);const d=Math.hypot(tx-ball.x,tz-ball.z);
  if(lie==='green'||(lie==='fringe'&&pinD<18))club=PUTTER;else{club=0;for(let k=PUTTER-1;k>=0;k--)if(CLUBS[k].c*SURF[lie].lie>=d*.985){club=k;break;}if(first&&hole.par>3)club=0;}
  maxPutt=clamp(pinD*1.5,3,75);putP=0;ppull=null;putOn=false;tracer.geometry.setDrawRange(0,0);
- if(CLUBS[club].putt&&!SIM&&!putHint&&st==='aim'){putHint=true;toast('Pull back anywhere on the screen for pace, slide sideways for line. Let go when the hole lights up.',5200);}
+ if(CLUBS[club].putt&&!SIM&&!putHint&&st==='aim'){putHint=true;toast('Pull back for pace, slide sideways for line. When the hole lights up, let go as the marker crosses the centre.',6000);}
  meter.pos=0;$('mFill').style.width='0';$('mMark').style.display='none';$('dMark').style.display='none';$('dirm').classList.remove('live');$('swing').textContent=CLUBS[club].putt?'Pull back to putt':'Tap to swing';$('swing').disabled=false;
  hud();
 }
@@ -526,8 +528,13 @@ function gridFrame(show){if(!hole||!scene)return;if(!gridL){gridL=new THREE.Line
 // Putt read: roll the putt in the head, with no scatter, to find the pace that finishes about a foot past the hole and the line that holds.
 let PR=null,PRbusy=false,ptT=0,ptLast=0,putP=0,putOn=false,putHint=false,pvT=0,pvLast=0,ppull=null,putRib=null;
 // Pull-back putting: while the ppull is held the line drifts a little from side to side, more on the harder tiers; let go when the hole is lit.
-const SWAYT={easy:2.6,std:2.2,tour:1.8};
-function swayNow(){if(!ppull||putP<.05)return 0;const d=DF(),A=(DIFFP.pk[d]||DIFFP.pk.std)[0],sp_=clamp(.4+.6*pinD/5,.4,1);return A*sp_*Math.sin((performance.now()-ppull.t0)/1000*2*Math.PI/(SWAYT[d]||2.2));}
+// The flagstick comes out while you putt from the green: hide this hole's stick in the course-wide set of pins.
+function pinHide(i){const P=courseGrp&&courseGrp.userData.pins;if(!P||P.hid===i)return;const M=new THREE.Matrix4();if(P.hid>=0&&P.keep)P.ims.forEach((im,k)=>{im.setMatrixAt(P.hid,P.keep[k]);im.instanceMatrix.needsUpdate=true;});P.keep=null;if(i>=0&&i<P.ims[0].count){P.keep=P.ims.map(im=>{const o=new THREE.Matrix4();im.getMatrixAt(i,o);im.setMatrixAt(i,M.makeScale(0,0,0));im.instanceMatrix.needsUpdate=true;return o;});}P.hid=i;}
+const NEEDT={easy:3.4,std:2.7,tour:2.1};
+// The putt line never moves while you aim. Once the pull is on, a marker sweeps the release bar; let go as it crosses the centre.
+function needleX(){if(!ppull||!ppull.tn)return 0;const ph=((performance.now()-ppull.tn)/1000/(NEEDT[DF()]||2.7)+.25)%1;return ph<.5?-1+ph*4:3-ph*4;}
+function needleErr(x){const e=clamp(x/dirZ(),-3,3),a=Math.abs(e);return Math.sign(e)*(a<1?a*.3:.3+(a-1)*1.1);}
+function swayNow(){return 0;}
 function puttTry(a,p,rec,cup){const sv={x:ball.x,y:ball.y,z:ball.z,st,strokes,lie,club,pinD,aim,shot,maxPutt,treeHit,S:SIM},mx=clubMax(),ux=(hole.cup.x-sv.x)/Math.max(.01,sv.pinD),uz=(hole.cup.z-sv.z)/Math.max(.01,sv.pinD);
  SIM=SIMDET=SIMTRIAL=true;SIMNOCUP=!cup;shot={cn:'Putter',pw:p,fromX:ball.x,fromZ:ball.z,putt:true,la:0,first:true,side:0,kl:0,lastDry:{x:ball.x,z:ball.z},n:0,grip:0,spin:0,rpm:0};
  const v=Math.sqrt(2*SURF.green.mu*G*p*mx);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;st='roll';let k=0,cross=null,ex=ball.x,ez=ball.z;const pts=rec?[[ball.x,ball.z]]:null;
@@ -547,7 +554,7 @@ function hud(){
  const cur=store.cur,done=cur.scores.reduce((a,b)=>a+b,0)-parOf(cur.holes[0],cur.holes[0]+cur.scores.length);$('hTot').textContent=cur.name+' · '+(done===0?'Even':fmtPar(done));
  const pr=c.putt&&st==='aim'?puttRead():null,need=pr?pr.need:pinD/mx;{const e=$('hRead');if(e){if(pr&&(lie==='green'||lie==='fringe')){const b=Math.round(Math.abs(pr.breakIn)),pf=pr.plays*3;e.style.display='block';e.textContent='Plays '+(pf<10?pf.toFixed(1):Math.round(pf))+' ft · '+(b<1?'aim straight':'aim '+(b>=18?(b/12).toFixed(1)+' ft ':b+' in ')+(pr.breakIn>0?'left':'right'));}else e.style.display='none';}}
  $('mNeed').style.display=!c.putt&&need<=1.08?'':'none';$('mNeed').style.left=mPct(Math.min(need,1.08));
- $('dirm').style.visibility=c.putt?'hidden':'';{const ml=document.querySelector('#meter .mlab');if(ml)ml.textContent=c.putt?'Pace':'Distance';}
+ {const dl=document.querySelector('#dirm .mlab');if(dl)dl.textContent=c.putt?'Release':'Direction';}{const ml=document.querySelector('#meter .mlab');if(ml)ml.textContent=c.putt?'Pace':'Distance';}
  if(c.putt&&st==='aim'){$('mFill').style.width=putP>0?mPct(putP):'0';$('mMark').style.display=putP>0?'block':'none';$('mMark').style.left=mPct(putP);}
  {const dz=dirZ();$('dZone').style.left=(50-dz*50)+'%';$('dZone').style.width=(dz*100)+'%';}shapeUI();
  const fx=Math.sin(aim),fz=Math.cos(aim),wr=wind.x*-fz+wind.z*fx,wf=wind.x*fx+wind.z*fz;$('windArrow').style.transform='rotate('+Math.atan2(wr,wf)*180/Math.PI+'deg)';$('hWind').textContent=wind.mph+' mph · '+WX.label;
@@ -568,7 +575,7 @@ function aimGeo(){
    putOn=on;const g=putRib.geometry.attributes.position,N=48,n=P.length-1,w=pulling?.035:.02;let px=0,pz=1;
    for(let i=0;i<N;i++){const f=n*i/(N-1),k=Math.min(n-1,Math.floor(f)),t=f-k,q0=P[k],q1=P[k+1],x=q0[0]+(q1[0]-q0[0])*t,z=q0[1]+(q1[1]-q0[1])*t,dx=q1[0]-q0[0],dz=q1[1]-q0[1],l=Math.hypot(dx,dz);if(l>1e-5){px=-dz/l;pz=dx/l;}const y=hole.H(x,z)+.035;g.setXYZ(i*2,x+px*w,y,z+pz*w);g.setXYZ(i*2+1,x-px*w,y,z-pz*w);}
    g.needsUpdate=true;putRib.material.color.setHex(on?0xf2c230:0xffffff);putRib.material.opacity=pulling?.95:.5;
-   {const b=$('swing');if(!b.classList.contains('wait'))b.textContent=pulling?(on?'Let go':'Pulling…'):'Pull back to putt';}}}
+   {const b=$('swing');if(!b.classList.contains('wait'))b.textContent=pulling?(on?'Let go on the centre mark':tr?'Let go on the centre mark':'Adjust until the hole lights'):'Pull back to putt';}}}
  aimLine.material.color.setHex(on?0xf2c230:0xffffff);
  if(CLUBS[club].putt){ring.position.set(hole.cup.x,hole.H(hole.cup.x,hole.cup.z)+.05,hole.cup.z);const s=on?.15:.0001;ring.scale.set(s,s,s);}
  else{const x=ex,z=ez;ring.position.set(x,hole.H(x,z)+.2,z);const s=Math.max(1,len/90);ring.scale.set(s,s,s);}
@@ -623,7 +630,7 @@ function outOf(){const g=GEO[COURSE.id].grid;return ball.x<g.x0+4||ball.x>g.x0+(
 function wet(){let x=ball.x,z=ball.z;const dx=shot.fromX-x,dz=shot.fromZ-z,l=Math.hypot(dx,dz)||1;for(let d=0;d<l;d+=1){const px=x+dx/l*d,pz=z+dz/l*d;if(hole.surf(px,pz)!=='water'){x=px+dx/l*2;z=pz+dz/l*2;break;}if(d+1>=l){x=shot.fromX;z=shot.fromZ;}}penalty('In the water · 1 stroke penalty',x,z);}
 function step(dt){
  if(st==='fly'){
-  acc(ball.vx,ball.vy,ball.vz,wind.x*WINDK,wind.z*WINDK,shot.kl,shot.side,_a);ball.vx+=_a.x*dt;ball.vy+=_a.y*dt;ball.vz+=_a.z*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt;
+  {const wk=windAt(ball.y-hole.H(ball.x,ball.z));acc(ball.vx,ball.vy,ball.vz,wind.x*wk,wind.z*wk,shot.kl,shot.side,_a);}ball.vx+=_a.x*dt;ball.vy+=_a.y*dt;ball.vz+=_a.z*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt;
   if(outOf())return penalty('Out of bounds · stroke and distance',shot.fromX,shot.fromZ);
   const gy=hole.H(ball.x,ball.z),ag=ball.y-gy;
   if(ag<22)for(const t of hole.trees){if(treeHit.has(t))continue;const d=Math.hypot(ball.x-t.x,ball.z-t.z);if(d<t.r*.85&&ag<t.h*.95&&(ag>t.h*.3||d<.5)){treeHit.add(t);
@@ -719,7 +726,7 @@ function render(dt){
  {const ah=moving?0:85,sx=Math.round((ball.x+fx*ah)/4)*4,sz=Math.round((ball.z+fz*ah)/4)*4;sunL.target.position.set(sx,ball.y,sz);sunL.position.set(sx-190,ball.y+250,sz-140);sunL.target.updateMatrixWorld();}
  const cd=cam.position.distanceTo(new v3(ball.x,ball.y,ball.z)),bs=Math.max(.045,Math.min(cd*.0042,.08+cd*.0016)*(cam.fov/(cam.aspect<1?62:48)));ballM.scale.setScalar(bs);ballM.position.set(ball.x,ball.y+bs*.9,ball.z);ballM.visible=st!=='holed';gpFrame();
  const gy=hole.H(ball.x,ball.z);shadowM.position.set(ball.x,gy+.04,ball.z);shadowM.scale.setScalar(bs*1.25);
- tagFrame();gridFrame(!tour&&mode!=='bar'&&!moving&&(reading||lie==='green'||lie==='fringe'||(pinD<130&&(st==='aim'||st==='m1'||st==='m2'))));{const sh=!fly&&(st==='aim'||st==='m1'||st==='m2'),pt=CLUBS[club].putt&&st==='aim';aimLine.visible=sh&&!pt;ring.visible=sh;if(putRib)putRib.visible=sh&&pt;if(ppull&&pt&&putP>=.05)aimGeo();}slopeL.visible=!moving&&(reading||((lie==='green'||lie==='fringe'||pinD<45)&&!(CLUBS[club].putt&&DF()!=='tour')));flowM.visible=false;if(flowM.visible){const a=flowM.geometry.attributes.position,tt=performance.now()/1000;for(let i=0;i<flowD.length;i++){const d=flowD[i],ph=(tt*(.25+d[4]*22)+i*.37)%1,x=d[0]+d[2]*ph*2.4,z=d[1]+d[3]*ph*2.4;a.setXYZ(i,x,hole.H(x,z)+.09,z);}a.needsUpdate=true;}
+ tagFrame();gridFrame(!tour&&mode!=='bar'&&!moving&&(reading||lie==='green'||lie==='fringe'||(pinD<130&&(st==='aim'||st==='m1'||st==='m2'))));{const sh=!fly&&(st==='aim'||st==='m1'||st==='m2'),pt=CLUBS[club].putt&&st==='aim';aimLine.visible=sh&&!pt;ring.visible=sh;if(putRib)putRib.visible=sh&&pt;if(pt){const lv=ppull&&ppull.tn;$('dMark').style.display=lv?'block':'none';$('dirm').classList.toggle('live',!!lv);if(lv)$('dMark').style.left=(50+needleX()*50)+'%';}if(flagGrp&&flagGrp.userData.stick){const off=CLUBS[club].putt&&lie==='green'&&st!=='holed'&&st!=='idle';for(const m of flagGrp.userData.stick)m.visible=!off;pinHide(off?hole.idx:-1);}}slopeL.visible=!moving&&(reading||((lie==='green'||lie==='fringe'||pinD<45)&&!(CLUBS[club].putt&&DF()!=='tour')));flowM.visible=false;if(flowM.visible){const a=flowM.geometry.attributes.position,tt=performance.now()/1000;for(let i=0;i<flowD.length;i++){const d=flowD[i],ph=(tt*(.25+d[4]*22)+i*.37)%1,x=d[0]+d[2]*ph*2.4,z=d[1]+d[3]*ph*2.4;a.setXYZ(i,x,hole.H(x,z)+.09,z);}a.needsUpdate=true;}
  wxFrame(dt);cartFrame(dt);avFrame(dt);
  if(st==='fly'){const a=tracer.geometry.attributes.position,n=tracer.geometry.drawRange.count;if(n<900){a.setXYZ(n,ball.x,ball.y,ball.z);a.needsUpdate=true;tracer.geometry.setDrawRange(0,n+1);}}
  if(flagGrp){const fd=cam.position.distanceTo(flagGrp.position),s=Math.max(1,fd/55);flagGrp.children[0].scale.set(s,1+(s-1)*.6,s);flagGrp.children[1].scale.setScalar(s);flagGrp.children[1].position.y=2.14*(1+(s-1)*.6);flagGrp.children[1].position.x=.38*s;flagGrp.rotation.y=Math.atan2(cam.position.x-flagGrp.position.x,cam.position.z-flagGrp.position.z)+Math.PI/2;}
@@ -730,8 +737,8 @@ function render(dt){
 /* ---------- input ---------- */
 let drag=null;
 $('gl').addEventListener('pointerdown',e=>{if(fly){fly.t=fly.dur;return;}if(mode==='golf'&&st==='aim'){drag={x:e.clientX};$('gl').setPointerCapture(e.pointerId);if(CLUBS[club].putt&&!reading&&!plc.on){ppull={y0:e.clientY,t0:performance.now()};putP=0;}}});
-$('gl').addEventListener('pointermove',e=>{if(!drag||st!=='aim')return;const dx=e.clientX-drag.x,dy=e.clientY-(drag.y==null?e.clientY:drag.y);drag.x=e.clientX;drag.y=e.clientY;if(CLUBS[club].putt){aim-=dx*.0008;if(ppull)putP=clamp((e.clientY-ppull.y0)/250,0,1.1);}else aim-=dx*.0032;hud();});
-$('gl').addEventListener('pointerup',()=>{const pl=ppull;ppull=null;if(pl&&st==='aim'&&CLUBS[club].putt){const p=putP,sw=(()=>{ppull=pl;const v=swayNow();ppull=null;return v;})();if(p>=.05&&!fly&&gpMayHit()){aim+=sw;$('dirm').classList.remove('live');fire(clamp(p,.03,1.1),0);}else{putP=0;hud();}}});
+$('gl').addEventListener('pointermove',e=>{if(!drag||st!=='aim')return;const dx=e.clientX-drag.x,dy=e.clientY-(drag.y==null?e.clientY:drag.y);drag.x=e.clientX;drag.y=e.clientY;if(CLUBS[club].putt){if(Math.abs(dx)>Math.abs(dy)*.7)aim-=dx*.0007;if(ppull){putP=clamp((e.clientY-ppull.y0)/300,0,1.1);if(putP>=.05&&!ppull.tn)ppull.tn=performance.now();if(putP<.05)ppull.tn=0;}}else aim-=dx*.0032;hud();});
+$('gl').addEventListener('pointerup',()=>{const pl=ppull;if(pl&&st==='aim'&&CLUBS[club].putt){const p=putP,nx=needleX();ppull=null;$('dMark').style.display='none';$('dirm').classList.remove('live');if(p>=.05&&!fly&&gpMayHit()){const e=needleErr(nx);if(!SIM&&Math.abs(nx)<=dirZ()*.35)toast('Pure',900);fire(clamp(p,.03,1.1),e);}else{putP=0;hud();}}else ppull=null;});
 $('gl').addEventListener('pointercancel',()=>{if(ppull){ppull=null;putP=0;if(st==='aim')hud();}});
 ['pointerup','pointercancel'].forEach(n=>$('gl').addEventListener(n,()=>drag=null));
 $('swing').addEventListener('pointerdown',e=>{e.preventDefault();tapSwing();});
@@ -1115,5 +1122,5 @@ renderHome();initDb();loadUI();pubRetry();pubProg(store.golfers.find(g=>g.id===s
 // On a normal web host there is no shared database: load the course landmarks shipped with the site and read live weather directly.
 fetch('landmarks.json').then(r=>r.ok?r.json():[]).then(L=>{let ch=false;for(const m of L)if(m&&m.id&&!store.landmarks.some(q=>q.id===m.id)){store.landmarks.push(m);ch=true;}if(ch)save();}).catch(()=>{});
 for(const k_ in AREAS){fetch('https://api.open-meteo.com/v1/forecast?latitude='+AREAS[k_][0]+'&longitude='+AREAS[k_][1]+'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph').then(r=>r.json()).then(d=>{const c=d&&d.current;if(!c||typeof c.temperature_2m!=='number')return;const k=c.weather_code,cond=k<=1?'clear':k<=3||k===45||k===48?'overcast':(k>=71&&k<=77)||k===85||k===86?'snow':'rain';WXA[k_]={t:Date.now(),temp:c.temperature_2m,wind:Math.round(c.wind_speed_10m),dir:c.wind_direction_10m,cond};renderHome();}).catch(()=>{});}
-window.__golf={get PR(){return PR},acc,get wind(){return wind},get putP(){return putP},set putP(v){putP=v;hud();},get putOn(){return putOn},loadHole,buildHole,pubPost,pubLive,openRoom,get room(){return room},get gp(){return gp},set gp(v){gp=v},gpMsg,gpTurn,gpUI,gpSend,gpAllDone,get TT(){return TT},simRounds,DIFFP,rest(){atRest();},get shot(){return shot;},set clubS(v){club=v;hud();},set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
+window.__golf={get PR(){return PR},windAt,acc,get wind(){return wind},get putP(){return putP},set putP(v){putP=v;hud();},get putOn(){return putOn},loadHole,buildHole,pubPost,pubLive,openRoom,get room(){return room},get gp(){return gp},set gp(v){gp=v},gpMsg,gpTurn,gpUI,gpSend,gpAllDone,get TT(){return TT},simRounds,DIFFP,rest(){atRest();},get shot(){return shot;},set clubS(v){club=v;hud();},set scores(v){SCORES=v;},get scores(){return SCORES;},set aimS(v){aim=v;camP=null;aimGeo();},launch,simFlight,get aimA(){return aim;},set shape(v){shape=v;hud();},get cart(){return cart;},get bar(){return bar;},get st(){return st;},ball,get hole(){return hole;},fire,tapSwing,enterBar,CLUBS,flatCarry,speedFor,store,set club(v){club=v;hud();},get club(){return club;},get strokes(){return strokes;},get pinD(){return pinD;},set aim(v){aim=v;},get aim(){return aim;}};
 })();
