@@ -753,13 +753,22 @@ function buildBar(){
 // Beverage cart: drives a cart path on the hole now and then, and past the patio at the bar.
 // Golfer avatar: stands at address beside the ball, swings with the meter, holds the finish.
 let av=null;
+function XMAS(){const d=new Date();return d.getMonth()===11&&d.getDate()===25;}
+addEventListener('load',()=>{try{const k=document.querySelector('.kick');if(XMAS()&&k)k.textContent='Merry Christmas · '+k.textContent;}catch(e){}});
 function mkGolfer(shirt){
  const L=c=>new THREE.MeshLambertMaterial({color:c}),B=(p,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o;};
  const g=new THREE.Group(),body=new THREE.Group(),skin=L(0xd9a57e),tr=L(0x2b3140),sh=L(shirt),wh=L(0xf4f3ee),dk=L(0x1b1d20);g.add(body);
  for(const x of [-.14,.14]){B(body,.15,.86,.17,x,.5,0,tr);B(body,.16,.09,.3,x,.045,.05,wh);}
  const torso=new THREE.Group();torso.position.set(0,.93,0);torso.rotation.x=.5;body.add(torso);
  B(torso,.42,.17,.24,0,.04,0,tr);B(torso,.44,.5,.25,0,.36,0,sh);B(torso,.1,.07,.1,0,.65,0,skin);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),skin);head.position.set(0,.78,.02);head.castShadow=true;torso.add(head);B(torso,.25,.08,.25,0,.87,.01,wh);B(torso,.22,.025,.14,0,.84,.17,wh);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),skin);head.position.set(0,.78,.02);head.castShadow=true;torso.add(head);
+ if(XMAS()){ // Christmas Day: Santa hat instead of the cap
+  const red=L(0xc8102e),hat=new THREE.Group();hat.position.set(0,.85,.01);hat.rotation.x=-.5;torso.add(hat);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(.128,.128,.07,14),wh);band.position.y=.02;band.castShadow=true;hat.add(band);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(.118,.3,14),red);cone.position.set(0,.2,0);cone.castShadow=true;hat.add(cone);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.05,.16,10),red);tip.position.set(0,.36,-.05);tip.rotation.x=-1.1;hat.add(tip);
+  const pom=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),wh);pom.position.set(0,.385,-.13);pom.castShadow=true;hat.add(pom);}
+ else{B(torso,.25,.08,.25,0,.87,.01,wh);B(torso,.22,.025,.14,0,.84,.17,wh);}
  const arms=new THREE.Group();arms.position.set(0,.56,.06);arms.rotation.x=-.8;torso.add(arms);
  for(const x of [-.24,.24]){const a=B(arms,.09,.66,.09,x*.5,-.3,.02,skin);a.rotation.z=x>0?-.36:.36;B(arms,.11,.2,.11,x*.92,-.05,.01,sh).rotation.z=x>0?-.36:.36;}
  const club=new THREE.Group();club.position.set(0,-.6,.03);club.rotation.x=-.42;arms.add(club);
